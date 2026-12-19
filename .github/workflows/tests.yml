@@ -82,6 +82,7 @@ jobs:
       - name: Среды
         run: |
           npm run test:envs
+          node tests/production-reliability.mjs
           npm run test:office
           npm run test:graphics
           npm run test:universal

@@ -75,7 +75,7 @@
       S.codes['p:' + p.id] = v;
       el.saved.textContent = 'сохраняется…';
       clearTimeout(saveCodeTimer);
-      saveCodeTimer = setTimeout(function(){ save('triosteum.codes', S.codes); el.saved.textContent = 'сохранено'; }, 400);
+      saveCodeTimer = setTimeout(function(){ saveCodeTimer = null; save('triosteum.codes', S.codes); if(SERVER) SERVER.status(); else el.saved.textContent = 'сохранено'; }, 400);
     }
   }
   function clearCode(){

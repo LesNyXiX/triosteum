@@ -1193,6 +1193,8 @@ def import_local(body: ImportIn, request: Request, w: Who = Depends(need_writer)
             snapshot(c, w, sid, 1, content_json, label="Перенесено из браузера")
             n += 1
         for name, value in body.prefs.items():
+            if name not in {"ui", "theme", "my", "codes"}:
+                continue
             v = json.dumps(value, ensure_ascii=False)
             if not PREF_NAME.match(name) or len(v.encode()) > settings.max_pref_bytes:
                 continue

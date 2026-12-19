@@ -10,9 +10,9 @@
   function saveGraph(){
     el.saved.textContent = 'сохраняется…';
     clearTimeout(saveGraphTimer);
-    saveGraphTimer = setTimeout(function(){ saveGraphTimer = null; commitHist(); Repo.saveSpace(curId(), G); el.saved.textContent = 'сохранено'; }, 300);
+    saveGraphTimer = setTimeout(function(){ saveGraphTimer = null; commitHist(); Repo.saveSpace(curId(), G); if(SERVER) SERVER.status(); else el.saved.textContent = 'сохранено'; }, 300);
   }
-  function flushSave(){ if(saveGraphTimer){ clearTimeout(saveGraphTimer); saveGraphTimer = null; commitHist(); Repo.saveSpace(curId(), G); el.saved.textContent = 'сохранено'; } }
+  function flushSave(){ if(saveGraphTimer){ clearTimeout(saveGraphTimer); saveGraphTimer = null; commitHist(); Repo.saveSpace(curId(), G); if(SERVER) SERVER.status(); else el.saved.textContent = 'сохранено'; } }
   function restoreSnap(s){
     var o = JSON.parse(s);
     G.nodes = o.nodes; G.edges = o.edges; G.notes = o.notes; G.seq = Math.max(G.seq, o.seq);

@@ -98,7 +98,7 @@
                 rlog('▶ ' + n.name + ' — сформировано документов: ' + out.length, 'ok'); setRun(n, 'ok', 'Документов: ' + out.length);
               }
             } else if(n.lang === 'step'){
-              p = params(n); var dn = doneWord(p.action);
+              p = params(n); var dn = 'Демо · ' + doneWord(p.action);
               days[n.id] += +p.days || 0;
               out = rows.map(function(r){
                 var o = {}; for(var k in r) o[k] = r[k];
@@ -108,8 +108,8 @@
                 return o;
               });
               rlog('▶ ' + n.name + ' — ' + (p.who || 'ответственный') + ', срок ' + (+p.days || 0) + ' дн.: ' + plural(out.length, 'запись', 'записи', 'записей') + ' → «' + dn + '»' + (out.length ? '' : ' (нет записей)'));
-              rlog('   в демо подтверждается автоматически; в работе задача придёт ответственному', 'dim');
-              setRun(n, 'ok', dn + ': ' + out.length);
+              rlog('   Имитация этапа. Задача не назначена, решение сотрудника не получено', 'dim');
+              setRun(n, 'skip', dn + ': ' + out.length);
             } else if(n.lang === 'cond'){
               p = params(n);
               var yes = rows.filter(function(r){ return condPass(r, p); });
@@ -118,10 +118,11 @@
             } else if(n.lang === 'send'){
               p = params(n); var nm = p.name || n.name, docs = rows.filter(function(r){ return r.__doc; }).map(function(r){ return r.__doc; });
               if(p.format === 'xlsx' || p.format === 'csv'){ RES.items.push({ type:'table', title:nm, rows:rows.map(plainRow), fmt:p.format }); rlog('▶ ' + n.name + ' — подготовлен файл ' + p.format.toUpperCase() + ': ' + plural(rows.length, 'строка', 'строки', 'строк') + ' (скачать — в окне результатов)', 'ok'); }
-              else if(p.format === 'html' || p.format === 'archive'){ RES.items.push({ type:'pack', title:nm, docs:docs }); rlog('▶ ' + n.name + ' — пакет: ' + plural(docs.length, 'документ', 'документа', 'документов') + (p.format === 'archive' ? ', передан в архив' : ''), 'ok'); }
+              else if(p.format === 'html' || p.format === 'archive'){ RES.items.push({ type:'pack', title:nm, docs:docs }); rlog('▶ ' + n.name + ' — пакет: ' + plural(docs.length, 'документ', 'документа', 'документов') + (p.format === 'archive' ? ', подготовлен для архива' : ''), 'ok'); }
               else if(p.format === 'email'){ rlog('▶ ' + n.name + ' — письмо «' + nm + '» для ' + (p.to || 'получателя') + ': вложений ' + docs.length + '. Отправка — после подключения почтового сервера', 'warn'); }
               else if(p.format === '1c'){ rlog('▶ ' + n.name + ' — передача ' + rows.length + ' записей в «' + (p.to || '1С') + '». Обмен — после подключения HTTP-сервиса 1С', 'warn'); }
-              setRun(n, 'ok', 'Выгружено записей: ' + rows.length);
+              if(['xlsx','csv','html','archive'].includes(p.format)) setRun(n, 'ok', 'Подготовлено к скачиванию: ' + rows.length);
+              else { setRun(n, 'skip', 'Не отправлено · подключение отсутствует'); stat.skip++; failed[n.id] = true; out = []; }
             } else if(langById(n.lang) && langById(n.lang).apply){
               p = params(n);
               var nid = n.id, ctx = { name:n.name, info:'', ins:ins.map(toRows),
@@ -135,7 +136,8 @@
                   return RES.items.filter(function(it){ return it.node && anc[it.node]; });
                 } };
               out = langById(n.lang).apply(rows, p, ctx) || [];
-              rlog('▶ ' + n.name + ' — ' + (ctx.info || 'записей: ' + out.length), 'ok'); setRun(n, 'ok', ctx.info || 'Записей: ' + out.length);
+              if(ctx.invalid) stat.err++;
+              rlog('▶ ' + n.name + ' — ' + (ctx.info || 'записей: ' + out.length), ctx.invalid ? 'warn' : 'ok'); setRun(n, ctx.invalid ? 'err' : 'ok', ctx.info || 'Записей: ' + out.length);
             } else if(n.lang === 'html'){
               RES.items.push({ type:'html', title:n.name, html:nodeCode(n), node:n.id });
               rlog('▶ ' + n.name + ' — HTML-виджет добавлен в результаты, записи идут дальше: ' + rows.length, 'ok'); setRun(n, 'ok', 'HTML-виджет в результатах');
@@ -180,7 +182,8 @@
         var nd = RES.items.filter(function(x){ return x.type === 'doc'; }).length, nt = RES.items.filter(function(x){ return x.type !== 'doc'; }).length;
         var hasStep = plan.order.some(function(n){ return n.lang === 'step'; });
         runEl.sum.textContent = (nd ? 'документов: ' + nd + ' · ' : '') + 'результатов: ' + nt + (hasStep ? ' · срок маршрута: ' + total + ' раб. дн.' : '');
-        if(hasStep) rlog('Готово. Срок прохождения маршрута по самой длинной цепочке: ' + plural(total, 'рабочий день', 'рабочих дня', 'рабочих дней') + '.', stat.err ? 'warn' : 'ok');
+        if(stat.skip) rlog('Есть пропущенные действия. Проверьте журнал перед использованием результатов', 'warn');
+        if(hasStep) rlog('Демонстрация без реальных согласований. Срок прохождения маршрута по самой длинной цепочке: ' + plural(total, 'рабочий день', 'рабочих дня', 'рабочих дней') + '.', stat.err ? 'warn' : 'ok');
         else rlog('Готово' + (stat.err ? ', с ошибками: ' + stat.err : '') + '.', stat.err ? 'warn' : 'ok');
         if(RES.items.length){
           var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm primary'; b.style.marginTop = '8px'; b.textContent = 'Открыть результаты (' + RES.items.length + ')';
