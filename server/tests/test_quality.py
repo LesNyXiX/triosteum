@@ -1,5 +1,6 @@
 """Серверный процесс ОТК на настоящем PostgreSQL."""
 from io import BytesIO
+from pathlib import Path
 
 from openpyxl import Workbook
 
@@ -53,9 +54,17 @@ def test_route_roles_decisions_and_duplicates(client):
     assert controller.post(case + "/decision", json=decision).status_code == 403
     assert reviewer.post(case + "/decision", json=decision).json()["status"] == "returned"
     assert reviewer.post(case + "/decision", json=decision).status_code == 409
+    returned = controller.get(BASE, params={"queue": "returned"}).json()
+    assert returned["counts"]["returned"] == 1
+    assert [r["id"] for r in returned["cases"]] == [created["id"]]
+    assert reviewer.get(BASE, params={"queue": "returned"}).json()["cases"] == []
+    assert controller.get(BASE, params={"queue": "pending"}).json()["cases"] == []
     correction = {"revision": 2, "inspected": 120, "defects": 4, "note": "Уточнили"}
     assert reviewer.post(case + "/resubmit", json=correction).status_code == 403
     assert controller.post(case + "/resubmit", json=correction).json()["status"] == "pending"
+    assert controller.get(BASE, params={"queue": "returned"}).json()["counts"]["returned"] == 0
+    assert len(reviewer.get(BASE, params={"queue": "pending"}).json()["cases"]) == 1
+    assert reviewer.get(BASE, params={"queue": "overdue"}).json()["cases"] == []
     approval = reviewer.post(case + "/decision", json={"revision": 3, "action": "approved", "comment": "Акт принят"})
     assert approval.status_code == 200, approval.text
     assert [e["action"] for e in approval.json()["history"]] == ["pending", "returned", "resubmitted", "approved"]
@@ -65,6 +74,26 @@ def test_route_roles_decisions_and_duplicates(client):
     assert client.put(BASE + "/settings", json={**settings, "contributors": []}).status_code == 200
     assert controller.get(case).status_code == 403
     assert controller.post(BASE + "/cases", json=CHECK).status_code == 403
+
+
+def test_shift_dataset(client):
+    reviewer, controller, _ = setup_quality(client)
+    data = (Path(__file__).resolve().parents[2] / "tests/fixtures/quality-shift.csv").read_bytes()
+    preview = controller.post(BASE + "/import/preview?kind=csv", content=data).json()
+    command = {"rows": preview["rows"], "mapping": MAP}
+    result = controller.post(BASE + "/import", json=command).json()["rows"]
+    assert [r["status"] for r in result] == ["created"] * 16 + ["error"] * 3 + ["duplicate"]
+    assert reviewer.get(BASE).json()["counts"]["mine"] == 8
+    repeated = controller.post(BASE + "/import", json=command).json()["rows"]
+    assert all(r["status"] != "created" for r in repeated)
+
+
+def test_threshold_precision(client):
+    reviewer, controller, _ = setup_quality(client)
+    case = controller.post(BASE + "/cases", json={**CHECK, "inspected": 999, "defects": 20}).json()["case"]
+    assert case["status"] == "pending" and case["percent"] > 2
+    assert reviewer.get(BASE).json()["can_review"]
+    assert not controller.get(BASE).json()["can_review"]
 
 
 def test_csv_xlsx_and_remembered_mapping(client):
