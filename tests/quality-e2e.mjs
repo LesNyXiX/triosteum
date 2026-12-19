@@ -62,9 +62,16 @@ try {
   await controller.getByRole('button', { name: 'Отправить проверку' }).click();
   await controller.getByRole('heading', { name: /Проверка №.*Куртка 17/ }).waitFor();
   const caseURL = new URL(controller.url()).pathname + new URL(controller.url()).search;
+  await controller.goto(path);
+  await controller.getByRole('link', { name: /Проверить партию/ }).waitFor();
+  assert.equal(await controller.getByRole('link', { name: /Ждут моего решения/ }).count(), 0);
+  assert.equal(await controller.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await controller.getByRole('link', { name: /Мне на доработку/ }).click();
+  await controller.getByRole('heading', { name: 'Мне на доработку' }).waitFor();
   await controller.close();
 
-  await reviewer.goto(path + '?view=tasks');
+  await reviewer.goto(path);
+  await reviewer.getByRole('link', { name: /Ждут моего решения.*1/ }).click();
   await reviewer.getByRole('link', { name: /Куртка 17/ }).click();
   await reviewer.getByLabel('Комментарий к решению').fill('Подтвердили дефекты');
   await reviewer.getByRole('button', { name: 'Принять', exact: true }).click();

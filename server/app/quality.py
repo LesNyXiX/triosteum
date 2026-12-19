@@ -11,6 +11,7 @@ from itertools import islice
 from pathlib import Path
 from unicodedata import normalize
 from urllib.parse import quote
+from typing import Literal
 from uuid import UUID
 from zipfile import BadZipFile, ZipFile
 
@@ -172,7 +173,9 @@ VISIBLE = "space_id=:space AND (:owner OR (:reviewer_scope AND reviewer_id=:user
 
 def case_out(row, w):
     result = dict(row)
-    result["percent"] = round(100 * row["defects"] / row["inspected"], 2)
+    rate = Decimal(100) * row["defects"] / row["inspected"]
+    rounded = round(rate, 2)
+    result["percent"] = float(round(rate, 8) if rounded == row["threshold"] and rate > rounded else rounded)
     result["mine"] = str(row["reviewer_id"]) == w.user_id
     result["can_decide"] = row["status"] == "pending" and (result["mine"] or w.role == "owner")
     result["is_author"] = str(row["created_by"]) == w.user_id
@@ -240,17 +243,23 @@ def quality_asset(file: str):
 
 
 @router.get(API)
-def dashboard(space: str, before: int | None = None, mine: bool = False, w: Who = Depends(need)):
+def dashboard(space: str, before: int | None = None, mine: bool = False,
+              queue: Literal["all", "returned", "overdue", "pending"] = "all", w: Who = Depends(need)):
     with tx(w.org_id) as c:
         name = get_space(c, space, w)
         s = get_settings(c, space, w)
         owner = w.role == "owner"
-        p = {**params(space, w), **visibility(s, w), "before": before or 2**63 - 1, "mine": mine}
+        p = {**params(space, w), **visibility(s, w), "before": before or 2**63 - 1, "mine": mine, "queue": queue}
         items = c.execute(text(f"""SELECT {CASE_COLS} FROM quality_cases WHERE {VISIBLE}
                                 AND id < :before AND (NOT :mine OR (reviewer_id=:user AND status='pending'))
+                                AND (:queue = 'all'
+                                     OR (:queue = 'returned' AND status='returned' AND created_by=:user)
+                                     OR (:queue = 'overdue' AND status='pending' AND due_at < now())
+                                     OR (:queue = 'pending' AND status='pending'))
                                 ORDER BY id DESC LIMIT 51"""), p).mappings().all()
         counts = c.execute(text(f"""SELECT count(*) FILTER (WHERE status='pending') AS pending,
                                  count(*) FILTER (WHERE status='pending' AND due_at < now()) AS overdue,
+                                 count(*) FILTER (WHERE status='returned' AND created_by=:user) AS returned,
                                  count(*) FILTER (WHERE status='pending' AND reviewer_id=:user) AS mine,
                                  count(*) FILTER (WHERE status='pending' AND NOT EXISTS (
                                    SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id
@@ -259,7 +268,8 @@ def dashboard(space: str, before: int | None = None, mine: bool = False, w: Who 
                                  round(avg(extract(epoch FROM updated_at-created_at)/3600)
                                    FILTER (WHERE status IN ('approved','rejected')), 1) AS avg_hours
                                  FROM quality_cases WHERE {VISIBLE}"""), p).mappings().one()
-    return {"name": name, "owner": owner, "can_submit": bool(s and can_submit(s, w)), "settings": settings_out(s) if owner else None,
+    return {"name": name, "owner": owner, "can_review": owner or bool(s and str(s["reviewer_id"]) == w.user_id),
+            "can_submit": bool(s and can_submit(s, w)), "settings": settings_out(s) if owner else None,
             "counts": dict(counts), "cases": [case_out(row, w) for row in items[:50]],
             "next": items[49]["id"] if len(items) > 50 else None}
 

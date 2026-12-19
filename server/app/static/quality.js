@@ -141,22 +141,52 @@ function dueLine(record) {
     el('time', { datetime: record.due_at }, date(record.due_at)));
 }
 
-function showRegister(dashboard, mine) {
-  const params = new URLSearchParams({ view: mine ? 'tasks' : 'register' });
+function showShift(dashboard) {
+  const links = el('div', { class: 'shift-grid' });
+  function tile(view, title, value, urgent = false) {
+    links.append(el('a', { href: '?view=' + view, class: urgent ? 'shift-alert' : null },
+      el('span', null, title), el('strong', null, String(value))));
+  }
+  const counts = dashboard.counts;
+  if (dashboard.can_submit) {
+    tile('form', 'Проверить партию', '＋');
+    tile('returned', 'Мне на доработку', counts.returned, counts.returned > 0);
+  }
+  if (dashboard.can_review) {
+    tile('tasks', 'Ждут моего решения', counts.mine);
+    tile('pending', 'На рассмотрении', counts.pending);
+  }
+  tile('overdue', 'Просрочено', counts.overdue, counts.overdue > 0);
+  tile('register', 'Реестр проверок', '→');
+  const summary = el('div', { class: 'shift-summary' });
+  if (dashboard.owner) {
+    summary.append(el('p', null, 'Без действующего ответственного · ' + counts.unassigned),
+      el('p', null, 'Среднее время до решения · ' + (counts.avg_hours == null ? 'нет решений' : counts.avg_hours + ' ч')),
+      el('a', { href: '?view=settings' }, 'Настроить процесс'));
+  }
+  heading('Моя смена', links, summary, el('p', { class:'actions' },
+    button('Обновить', () => location.reload())));
+}
+
+function showRegister(dashboard, view) {
+  const mine = view === 'tasks';
+  const titles = { tasks:'Мои задачи', overdue:'Просрочено', pending:'На рассмотрении', returned:'Мне на доработку' };
+  const params = new URLSearchParams({ view });
   if (dashboard.next) params.set('before', dashboard.next);
   const rows = dashboard.cases.map(record => el('article', null,
     el('h3', null, el('a', { href: linkTo(record.id) }, `№${record.id} · ${record.article} · ${record.lot}`)),
-    el('p', null, `${states[record.status]} · Брак ${record.percent}%`), dueLine(record)));
+    el('p', null, `${states[record.status]} · Брак ${record.percent}%`), dueLine(record),
+    record.status === 'returned' ? el('p', null, record.history.at(-1)?.comment || 'Уточните данные проверки') : ''));
   const pages = el('div', { class: 'actions' });
   if (query.has('before')) pages.append(el('a', { href: '?view=' + params.get('view') }, 'К новым записям'));
   if (dashboard.next) pages.append(el('a', { href: '?' + params }, 'Более ранние записи'));
-  heading(mine ? 'Мои задачи' : 'Реестр',
-    el('p', null, mine ? `Ожидают моего решения: ${dashboard.counts.mine}`
+  heading(titles[view] || 'Реестр',
+    el('p', null, view === 'returned' ? 'Ждут исправления · ' + dashboard.counts.returned : mine ? `Ожидают моего решения: ${dashboard.counts.mine}`
       : `На рассмотрении: ${dashboard.counts.pending} · Просрочено: ${dashboard.counts.overdue}`),
     !mine && dashboard.owner ? el('p', null,
       `Без действующего ответственного: ${dashboard.counts.unassigned}` +
       (dashboard.counts.avg_hours == null ? '' : ` · Среднее время до решения: ${dashboard.counts.avg_hours} ч`)) : '',
-    ...(rows.length ? rows : [el('p', null, mine ? 'У вас нет открытых задач' : 'Проверок пока нет')]), pages);
+    ...(rows.length ? rows : [el('p', null, mine ? 'У вас нет открытых задач' : view === 'register' ? 'Проверок пока нет' : 'В этой очереди нет проверок')]), pages);
 }
 
 async function showCase(id, dashboard) {
@@ -266,9 +296,10 @@ function showImport(owner) {
 }
 
 async function main() {
-  const view = query.get('view') || 'register';
+  const view = query.get('view') || 'shift';
   const id = query.get('case');
   const filters = new URLSearchParams({ mine: view === 'tasks' });
+  if (['pending','overdue','returned'].includes(view)) filters.set('queue', view);
   if (query.has('before')) filters.set('before', query.get('before'));
   const dashboard = await api('?' + filters);
   document.getElementById('space').textContent = dashboard.name;
@@ -284,7 +315,8 @@ async function main() {
   else if (view === 'form' && dashboard.can_submit) heading('Новая проверка', checkForm());
   else if (!dashboard.settings && dashboard.owner) {
     heading('Настройте контроль брака', el('a', { class: 'button', href: '?view=settings' }, 'Настройки процесса'));
-  } else showRegister(dashboard, view === 'tasks');
+  } else if (view === 'shift') showShift(dashboard);
+  else showRegister(dashboard, view);
 }
 
 main().catch(showError);
