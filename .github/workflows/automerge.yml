@@ -1,20 +1,17 @@
-# Автослияние PR по правилам из AGENTS.md: сливает сам GitHub, без участия человека, когда одновременно
-#   1) проверка «Сайт» (тесты) на последнем коммите PR — зелёная;
-#   2) Codex проверил ИМЕННО этот коммит и не оставил нерешённых замечаний (P0/P1);
-#   3) для PR от Codex (ветки codex/…) — ещё и Claude проверил этот коммит: в PR есть его отметка
-#      <!-- claude-review: ok sha=<коммит> -->.
-# Не сливает: черновики, PR с меткой «не сливать», PR не в main, PR из форков.
-name: Автослияние
+# Ручное подтверждение одного PR владельцем. CI и ревью Codex обязательны.
+name: Ручное слияние PR
 
 on:
-  workflow_run:
-    workflows: ["Тесты"]
-    types: [completed]
-  issue_comment:
-    types: [created, edited]
-  pull_request_review:
-    types: [submitted]
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Номер одного PR без знака #"
+        type: string
+        required: true
+      head_sha:
+        description: Полный SHA одобряемого коммита (40 символов)
+        type: string
+        required: true
 
 permissions:
   contents: write
@@ -28,9 +25,8 @@ concurrency:
 
 jobs:
   merge:
-    name: Слить готовые PR
+    name: Проверить и слить подтверждённый PR
     runs-on: ubuntu-latest
-    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
     steps:
       - uses: actions/github-script@v7
         with:
@@ -38,79 +34,75 @@ jobs:
             const { owner, repo } = context.repo;
             const CODEX = 'chatgpt-codex-connector[bot]';
             const CHECK = 'Сайт';
+            const stop = message => core.setFailed('Слияние не выполнено: ' + message);
+            const repository = context.payload.repository;
+            if (context.eventName !== 'workflow_dispatch' || context.actor !== owner
+                || process.env.GITHUB_TRIGGERING_ACTOR !== owner
+                || !repository?.owner?.id || repository.owner.login !== owner
+                || process.env.GITHUB_ACTOR_ID !== String(repository.owner.id)
+                || process.env.GITHUB_RUN_ATTEMPT !== '1') {
+              return stop('нужен новый ручной запуск от владельца репозитория');
+            }
+            const branch = repository.default_branch;
+            if (!branch || context.ref !== 'refs/heads/' + branch) return stop('запустите из основной ветки');
+            const args = context.payload.inputs || {};
+            const rawNumber = String(args.pr_number || '').trim();
+            const number = Number(rawNumber);
+            const sha = String(args.head_sha || '').trim().toLowerCase();
+            if (!/^[1-9][0-9]*$/.test(rawNumber) || !Number.isSafeInteger(number)
+                || !/^[0-9a-f]{40}$/.test(sha)) return stop('укажите номер одного PR и полный SHA');
+            const { data: current } = await github.rest.repos.getBranch({ owner, repo, branch });
+            if (current.commit.sha !== context.sha) return stop('основная ветка обновилась; сделайте новый ручной запуск');
 
-            // какие PR смотреть: из события, а если не ясно — все открытые
-            let numbers = [];
-            if (context.eventName === 'issue_comment') numbers = [context.issue.number];
-            else if (context.eventName === 'pull_request_review') numbers = [context.payload.pull_request.number];
-            else if (context.eventName === 'workflow_run') numbers = (context.payload.workflow_run.pull_requests || []).map((p) => p.number);
-            if (!numbers.length) numbers = (await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open' })).map((p) => p.number);
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+            if (pr.state !== 'open' || pr.draft) return stop('PR закрыт или ещё черновик');
+            if (pr.base.ref !== branch || pr.base.repo?.full_name !== owner + '/' + repo) return stop('PR не в основную ветку');
+            if (pr.head.repo?.full_name !== owner + '/' + repo) return stop('PR из другого репозитория');
+            if (pr.head.sha !== sha) return stop('коммит PR изменился; нужно новое подтверждение');
+            if (pr.labels.some(l => /не сливать|do not merge/i.test(l.name))) return stop('метка «не сливать»');
 
-            let merged = 0;
-            for (const number of numbers) {
-              const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
-              const sha = pr.head.sha;
-              const why = (m) => core.info(`#${number}: не сливаю — ${m}`);
-              if (pr.state !== 'open' || pr.draft) { why('закрыт или черновик'); continue; }
-              if (pr.base.ref !== pr.base.repo.default_branch) { why('не в основную ветку'); continue; }
-              if (pr.head.repo.full_name !== `${owner}/${repo}`) { why('из форка'); continue; }
-              if (pr.labels.some((l) => /не сливать|do not merge/i.test(l.name))) { why('метка «не сливать»'); continue; }
+            // 1) тесты GitHub Actions на подтверждённом коммите
+            const runs = (await github.rest.checks.listForRef({ owner, repo, ref: sha, check_name: CHECK })).data.check_runs;
+            const run = runs.filter(r => r.head_sha === sha && r.app?.slug === 'github-actions').sort((a, b) => new Date(b.started_at) - new Date(a.started_at))[0];
+            if (!run || run.status !== 'completed' || run.conclusion !== 'success') return stop(`проверка «${CHECK}» ещё не зелёная`);
 
-              // 1) тесты на последнем коммите
-              const runs = (await github.rest.checks.listForRef({ owner, repo, ref: sha, check_name: CHECK })).data.check_runs;
-              const run = runs.sort((a, b) => new Date(b.started_at) - new Date(a.started_at))[0];
-              if (!run || run.status !== 'completed' || run.conclusion !== 'success') { why(`проверка «${CHECK}» ещё не зелёная`); continue; }
+            // 2) ревью Codex именно этого коммита, без нерешённых замечаний
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: number });
+            const state = comments.filter((c) => c.user.login === CODEX && c.body.includes('codex-review-state:v1'))
+              .map((c) => { try { return JSON.parse(/codex-review-state:v1 (\{.*?\}) -->/s.exec(c.body)[1]).code_review; } catch (e) { return null; } })
+              .filter(Boolean).pop();
+            if (!state || state.status !== 'completed' || state.commit_sha !== sha) return stop('Codex ещё не проверил последний коммит');
+            if (state.has_unresolved_findings) {
+              // Codex считает «нерешёнными» и старые обсуждения, которые исправлены, но не отмечены resolved
+              // (отметить их можно только через GraphQL). Засчитываем замечание закрытым, если оно сделано
+              // к прежнему коммиту и последний ответ владельца или соавтора в обсуждении — явное «Исправлено в <коммит>»;
+              // вопрос или «пока не исправлено» замечание не закрывает. Замечание к последнему коммиту блокирует.
+              const rc = await github.paginate(github.rest.pulls.listReviewComments, { owner, repo, pull_number: number });
+              const TRUST = ['OWNER', 'MEMBER', 'COLLABORATOR'];
+              const FIXED = /^\s*Исправлено\s+в\s+`?[0-9a-f]{7,40}\b/i;
+              const open = rc.filter((c) => c.user.login === CODEX && !c.in_reply_to_id).filter((c) => {
+                if (c.original_commit_id === sha || c.commit_id === sha && c.original_commit_id === c.commit_id) return true;
+                const last = rc.filter((r) => r.in_reply_to_id === c.id && TRUST.includes(r.author_association) && r.user.type !== 'Bot').pop();
+                return !(last && FIXED.test(last.body));
+              });
+              if (open.length) return stop('у Codex есть нерешённые замечания: ' + open.length);
+              core.info(`#${number}: старые замечания Codex отвечены, новых к последнему коммиту нет`);
+            }
+            const reviews = await github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number: number });
+            // учитываем только последнее решение каждого рецензента (история ревью идёт по порядку)
+            const lastBy = {};
+            for (const r of reviews) if (r.state !== 'COMMENTED' && r.state !== 'PENDING') lastBy[r.user.login] = r;
+            if (Object.values(lastBy).some((r) => r.state === 'CHANGES_REQUESTED')) return stop('в ревью просят изменений');
 
-              // 2) ревью Codex именно этого коммита, без нерешённых замечаний
-              const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: number });
-              const state = comments.filter((c) => c.user.login === CODEX && c.body.includes('codex-review-state:v1'))
-                .map((c) => { try { return JSON.parse(/codex-review-state:v1 (\{.*?\}) -->/s.exec(c.body)[1]).code_review; } catch (e) { return null; } })
-                .filter(Boolean).pop();
-              if (!state || state.status !== 'completed' || !state.commit_sha || !sha.startsWith(state.commit_sha.slice(0, 7)) || !state.commit_sha.startsWith(sha.slice(0, 7))) { why('Codex ещё не проверил последний коммит'); continue; }
-              if (state.has_unresolved_findings) {
-                // Codex считает «нерешёнными» и старые обсуждения, которые исправлены, но не отмечены resolved
-                // (отметить их можно только через GraphQL). Засчитываем замечание закрытым, если оно сделано
-                // к прежнему коммиту и последний ответ владельца или соавтора в обсуждении — явное «Исправлено в <коммит>»;
-                // вопрос или «пока не исправлено» замечание не закрывает. Замечание к последнему коммиту блокирует.
-                const rc = await github.paginate(github.rest.pulls.listReviewComments, { owner, repo, pull_number: number });
-                const TRUST = ['OWNER', 'MEMBER', 'COLLABORATOR'];
-                const FIXED = /^\s*Исправлено\s+в\s+`?[0-9a-f]{7,40}\b/i;
-                const open = rc.filter((c) => c.user.login === CODEX && !c.in_reply_to_id).filter((c) => {
-                  if (c.original_commit_id === sha || c.commit_id === sha && c.original_commit_id === c.commit_id) return true;
-                  const last = rc.filter((r) => r.in_reply_to_id === c.id && TRUST.includes(r.author_association) && r.user.type !== 'Bot').pop();
-                  return !(last && FIXED.test(last.body));
-                });
-                if (open.length) { why('у Codex есть нерешённые замечания: ' + open.length); continue; }
-                core.info(`#${number}: старые замечания Codex отвечены, новых к последнему коммиту нет`);
-              }
-              const reviews = await github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number: number });
-              // учитываем только последнее решение каждого рецензента (история ревью идёт по порядку)
-              const lastBy = {};
-              for (const r of reviews) if (r.state !== 'COMMENTED' && r.state !== 'PENDING') lastBy[r.user.login] = r;
-              if (Object.values(lastBy).some((r) => r.state === 'CHANGES_REQUESTED')) { why('в ревью просят изменений'); continue; }
-
-              // 3) PR от Codex проверяет Claude
-              if (pr.head.ref.startsWith('codex/')) {
-                // отметку принимаем только от доверенных: владелец и соавторы репозитория (Claude пишет от имени владельца).
-                // Любой посторонний в публичном репозитории тоже может оставить такой комментарий — его не считаем.
-                const TRUSTED = ['OWNER', 'MEMBER', 'COLLABORATOR'];
-                const ok = comments.some((c) => {
-                  if (!TRUSTED.includes(c.author_association) || c.user.type === 'Bot') return false;
-                  const m = c.body.match(/<!-- claude-review: ok sha=([0-9a-f]{7,40}) -->/);
-                  return !!m && sha.startsWith(m[1]);
-                });
-                if (!ok) { why('Claude ещё не проверил последний коммит'); continue; }
-              }
-
-              await github.rest.pulls.merge({ owner, repo, pull_number: number, sha, merge_method: 'squash' });
+            const { data: merged } = await github.rest.pulls.merge({ owner, repo, pull_number: number, sha, merge_method: 'squash' });
+            if (!merged.merged) return stop(merged.message || 'GitHub не подтвердил слияние');
+            core.info(`#${number}: слито по ручному подтверждению владельца для ${sha}`);
+            try {
               await github.rest.issues.createComment({ owner, repo, issue_number: number,
-                body: `Слито автоматически: тесты «${CHECK}» зелёные, Codex проверил коммит \`${sha.slice(0, 7)}\` без серьёзных замечаний` + (pr.head.ref.startsWith('codex/') ? ', Claude — тоже.' : '.') });
-              core.info(`#${number}: слито`);
-              merged++;
-            }
-
-            // слияние от имени GITHUB_TOKEN не запускает workflow по push — запускаем сборку и публикацию сайта сами
-            if (merged) {
-              try { await github.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: 'pages.yml', ref: 'main' }); core.info('Сайт собирается и публикуется'); }
-              catch (e) { core.warning('Не удалось запустить публикацию сайта: ' + e.message); }
-            }
+                body: `Слито по ручному подтверждению владельца: «${CHECK}» зелёная, ревью Codex на коммите \`${sha.slice(0, 7)}\` пройдено.` });
+            } catch (e) { core.warning('Слито, но не удалось добавить комментарий: ' + e.message); }
+            // Слияние через GITHUB_TOKEN не запускает push-workflow GitHub Pages.
+            try {
+              await github.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: 'pages.yml', ref: branch });
+              core.info('Сборка и публикация сайта запущены');
+            } catch (e) { core.warning('Слито, но не удалось запустить публикацию: ' + e.message); }
