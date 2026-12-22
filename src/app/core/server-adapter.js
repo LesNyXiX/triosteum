@@ -103,6 +103,8 @@
         var sp = spaces[id]; if(!sp) return Promise.resolve();
         var sent = sp.content, sentBase = sp.base;          // основа именно этой правки — для слияния при конфликте
         return req('PUT', '/spaces/' + encodeURIComponent(id), { name:sp.name, env:sp.env || 'code', content:JSON.parse(sent), base_rev:sp.rev || 0 }, keepalive).then(function(r){
+          // Ответ не относится к пространству, если его удалили или заменили, пока шла запись.
+          if(spaces[id] !== sp) return;
           if(r.status === 200 || r.status === 201){ sp.rev = r.data.rev; sp.updated_at = r.data.updated_at; sp.base = sent; if(sp.content === sent) draft(id, null); else draft(id, sp); return; }
           if(r.status === 409) return conflict(id, sent, r.data, sentBase);
           throw new Error('HTTP ' + r.status);

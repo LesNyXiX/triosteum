@@ -62,5 +62,30 @@ try {
   assert.deepEqual(result, {cases:['В норме','Превышение'],qty:true,shifts:true,stock:0,
     count:2,ids:['small','big'],prefs:['ui'],failed:'не сохранено — повторяем',other:'{}',
     recovered:'{"nodes":[{}]}',remote:'{"remote":true}',copy:'{"nodes":[{}]}',saved:'сохранено'});
+  // Сервер принял запись, но ответ ещё в пути: удаление не должно вернуть черновик.
+  const afterDelete = await page.evaluate(async () => {
+    const boot = {user:{id:'u'},org:{id:'draft-delete'},spaces:[{id:'p0',name:'А',rev:1,content:{}}]};
+    const s = window.probe.serverAdapter(boot);
+    const key = 'triosteum.proj.p0';
+    let finishWrite;
+    const methods = [];
+    window.fetch = (_path,{method}) => {
+      methods.push(method);
+      if(method === 'PUT') return new Promise(resolve => { finishWrite = resolve; });
+      if(method === 'DELETE') return Promise.resolve(new Response(null,{status:204}));
+      throw Error('Неожиданный запрос: ' + method);
+    };
+    s.set(key,'{"nodes":[{"id":"a"}]}');
+    const write = s.flush();
+    s.set(key,'{"nodes":[{"id":"a"},{"id":"b"}]}');
+    s.remove(key);
+    await s.flush();
+    finishWrite(new Response('{"rev":2}'));
+    await write;
+    const reopened = window.probe.serverAdapter({...boot,spaces:[]});
+    return {methods,spaces:reopened.keys('triosteum.proj.')};
+  });
+  assert.deepEqual(afterDelete.methods,['PUT','DELETE']);
+  assert.deepEqual(afterDelete.spaces,[], 'Поздний ответ записи не должен восстанавливать удалённое пространство');
   console.log('Проверены расчёты, перенос, сбой записи и восстановление черновиков');
 } finally { await browser.close(); }
