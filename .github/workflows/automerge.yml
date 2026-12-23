@@ -55,16 +55,35 @@ jobs:
             if (current.commit.sha !== context.sha) return stop('основная ветка обновилась; сделайте новый ручной запуск');
 
             const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
-            if (pr.state !== 'open' || pr.draft) return stop('PR закрыт или ещё черновик');
-            if (pr.base.ref !== branch || pr.base.repo?.full_name !== owner + '/' + repo) return stop('PR не в основную ветку');
-            if (pr.head.repo?.full_name !== owner + '/' + repo) return stop('PR из другого репозитория');
-            if (pr.head.sha !== sha) return stop('коммит PR изменился; нужно новое подтверждение');
-            if (pr.labels.some(l => /не сливать|do not merge/i.test(l.name))) return stop('метка «не сливать»');
+            const veto = pr => {
+              if (pr.state !== 'open' || pr.draft) return 'PR закрыт или ещё черновик';
+              if (pr.base.ref !== branch || pr.base.repo?.full_name !== owner + '/' + repo) return 'PR не в основную ветку';
+              if (pr.head.repo?.full_name !== owner + '/' + repo) return 'PR из другого репозитория';
+              if (pr.head.sha !== sha) return 'коммит PR изменился; нужно новое подтверждение';
+              if (pr.labels.some(l => /не сливать|do not merge/i.test(l.name))) return 'метка «не сливать»';
+              return null;
+            };
+            const initialVeto = veto(pr);
+            if (initialVeto) return stop(initialVeto);
 
             // 1) тесты GitHub Actions на подтверждённом коммите
             const runs = (await github.rest.checks.listForRef({ owner, repo, ref: sha, check_name: CHECK })).data.check_runs;
             const run = runs.filter(r => r.head_sha === sha && r.app?.slug === 'github-actions').sort((a, b) => new Date(b.started_at) - new Date(a.started_at))[0];
             if (!run || run.status !== 'completed' || run.conclusion !== 'success') return stop(`проверка «${CHECK}» ещё не зелёная`);
+
+            // Имя check run не уникально: сверяем и job из штатного workflow тестов.
+            const { data: tests } = await github.rest.actions.listWorkflowRuns({
+              owner, repo, workflow_id: 'tests.yml', head_sha: sha, event: 'pull_request', per_page: 100,
+            });
+            const canonical = tests.workflow_runs.find(run => run.pull_requests?.some(p =>
+              p.number === number && p.head.sha === sha && p.base.ref === branch));
+            if (!canonical || canonical.head_sha !== sha || canonical.status !== 'completed'
+                || canonical.conclusion !== 'success') return stop('штатный workflow тестов не завершился успешно');
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+              owner, repo, run_id: canonical.id, filter: 'latest',
+            });
+            if (!jobs.some(j => j.name === CHECK && j.head_sha === sha && j.status === 'completed'
+                && j.conclusion === 'success')) return stop('в штатном workflow нет успешной проверки «Сайт»');
 
             // 2) ревью Codex именно этого коммита, без нерешённых замечаний
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: number });
@@ -72,6 +91,7 @@ jobs:
               .map((c) => { try { return JSON.parse(/codex-review-state:v1 (\{.*?\}) -->/s.exec(c.body)[1]).code_review; } catch (e) { return null; } })
               .filter(Boolean).pop();
             if (!state || state.status !== 'completed' || state.commit_sha !== sha) return stop('Codex ещё не проверил последний коммит');
+            if (typeof state.has_unresolved_findings !== 'boolean') return stop('статус замечаний Codex неизвестен');
             if (state.has_unresolved_findings) {
               // Codex считает «нерешёнными» и старые обсуждения, которые исправлены, но не отмечены resolved
               // (отметить их можно только через GraphQL). Засчитываем замечание закрытым, если оно сделано
@@ -80,7 +100,9 @@ jobs:
               const rc = await github.paginate(github.rest.pulls.listReviewComments, { owner, repo, pull_number: number });
               const TRUST = ['OWNER', 'MEMBER', 'COLLABORATOR'];
               const FIXED = /^\s*Исправлено\s+в\s+`?[0-9a-f]{7,40}\b/i;
-              const open = rc.filter((c) => c.user.login === CODEX && !c.in_reply_to_id).filter((c) => {
+              const findings = rc.filter((c) => c.user.login === CODEX && !c.in_reply_to_id);
+              if (!findings.length) return stop('не удалось сверить нерешённые замечания Codex');
+              const open = findings.filter((c) => {
                 if (c.original_commit_id === sha || c.commit_id === sha && c.original_commit_id === c.commit_id) return true;
                 const last = rc.filter((r) => r.in_reply_to_id === c.id && TRUST.includes(r.author_association) && r.user.type !== 'Bot').pop();
                 return !(last && FIXED.test(last.body));
@@ -93,6 +115,14 @@ jobs:
             const lastBy = {};
             for (const r of reviews) if (r.state !== 'COMMENTED' && r.state !== 'PENDING') lastBy[r.user.login] = r;
             if (Object.values(lastBy).some((r) => r.state === 'CHANGES_REQUESTED')) return stop('в ревью просят изменений');
+
+            // Повторная сверка: основная ветка могла измениться во время проверки ревью.
+            const { data: latest } = await github.rest.repos.getBranch({ owner, repo, branch });
+            if (latest.commit.sha !== context.sha) return stop('основная ветка обновилась; сделайте новый ручной запуск');
+
+            const { data: refreshed } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+            const lateVeto = veto(refreshed);
+            if (lateVeto) return stop(lateVeto);
 
             const { data: merged } = await github.rest.pulls.merge({ owner, repo, pull_number: number, sha, merge_method: 'squash' });
             if (!merged.merged) return stop(merged.message || 'GitHub не подтвердил слияние');

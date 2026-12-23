@@ -24,13 +24,22 @@ function setup(p={}) {
   const run={name:'Сайт',head_sha:sha,app:{slug:'github-actions'},started_at:'2026-12-22T00:00:00Z',status:'completed',conclusion:'success'};
   const b={comments:[{body,user:{login:'chatgpt-codex-connector[bot]'}}],reviews:[],reviewComments:[]};
   const returned={merged:true};
-  p.change?.({ctx,env,pr,run,b,returned});
+  const ci = {id: 20, head_sha: sha, status:'completed', conclusion:'success',
+    pull_requests:[{number:39, base:{ref:'main'}, head:{sha}}]};
+  const job = {name:'Сайт', head_sha:sha, status:'completed', conclusion:'success'};
+  p.change?.({ctx,env,pr,run,b,returned,ci,job});
   const read=(name,data)=>async args=>{calls.push([name,args]);return {data}};
+  const revisions = [...(p.branchRevisions || [])];
+  let reads = 0;
   const rest={
-    repos:{getBranch:read('branch',{commit:{sha:base}})},
-    pulls:{get:read('pr',pr),listReviewComments:async()=>b.reviewComments,listReviews:async()=>b.reviews,merge:read('merge',returned)},
+    repos:{getBranch:async args => read('branch',{commit:{sha:revisions.shift() || base}})(args)},
+    pulls:{get:async args => { if (reads++) p.changeLate?.(pr); return read('pr',pr)(args); },listReviewComments:async()=>b.reviewComments,listReviews:async()=>b.reviews,merge:read('merge',returned)},
     checks:{listForRef:async()=>({data:{check_runs:[run]}})},
-    issues:{listComments:async()=>b.comments,createComment:read('comment',{})},actions:{createWorkflowDispatch:read('deploy',{})}
+    issues:{listComments:async()=>b.comments,createComment:read('comment',{})},actions:{
+      createWorkflowDispatch:read('deploy',{}),
+      listWorkflowRuns:read('ci',{workflow_runs:[ci]}),
+      listJobsForWorkflowRun:async()=>[job],
+    }
   };
   const core={info(){},warning(){},setFailed(message){calls.push(['blocked',message])}};
   return {calls, run:()=>extract()({rest,paginate:(fn,args)=>fn(args)},ctx,core,{env})};
@@ -59,6 +68,11 @@ for (const [name,change] of Object.entries({
   'old CI':({run})=>{run.head_sha='c'.repeat(40)},
   'failed CI':({run})=>{run.conclusion='failure'},
   'other app check':({run})=>{run.app.slug='other'},
+  'canonical CI not successful':({ci})=>{ci.conclusion='failure'},
+  'canonical run belongs to another PR':({ci})=>{ci.pull_requests[0].number=40},
+  'canonical run tested another base':({ci})=>{ci.pull_requests[0].base.ref='staging'},
+  'canonical site job absent':({job})=>{job.name='Другой тест'},
+  'Codex summary has unknown finding state':({b})=>{b.comments[0].body=body.replace('false','null')},
   'no Codex':({b})=>{b.comments=[]},
   'unresolved current Codex finding':({b})=>{
     b.comments[0].body=body.replace('false','true');b.reviewComments=[{id:1,user:{login:'chatgpt-codex-connector[bot]'},original_commit_id:sha}];
@@ -68,4 +82,28 @@ for (const [name,change] of Object.entries({
 test('failed merge cannot post success or publish',async()=>{
  const f=setup({change:({returned})=>{returned.merged=false;returned.message='Branch protected'}});await f.run();
  assert.ok(f.calls.some(c=>c[0]==='merge'));assert.ok(!f.calls.some(c=>['comment','deploy'].includes(c[0])));
+});
+
+test('unresolved Codex summary cannot be cleared with no inline results', async () => {
+  const f = setup({change: ({b}) => { b.comments[0].body = body.replace('false','true'); }});
+  await f.run();
+  assert.ok(f.calls.some(([op]) => op === 'blocked'));
+  assert.ok(!f.calls.some(([op]) => op === 'merge'));
+});
+test('base update during checks requires a new owner dispatch', async () => {
+  const f = setup({branchRevisions:[base, 'd'.repeat(40)]});
+  await f.run();
+  assert.ok(f.calls.some(([op]) => op === 'blocked'));
+  assert.ok(!f.calls.some(([op]) => op === 'merge'));
+});
+test('required site CI also runs the merge-policy suite', () => {
+  const ci = fs.readFileSync('.github/workflows/tests.yml', 'utf8');
+  assert.match(ci, /^\s+run: node --test tests\/manual-merge\.test\.cjs\s*$/m);
+});
+
+test('veto added during review checks is respected', async () => {
+  const f = setup({changeLate: pr => { pr.labels = [{name:'не сливать'}]; }});
+  await f.run();
+  assert.ok(f.calls.some(([op]) => op === 'blocked'));
+  assert.ok(!f.calls.some(([op]) => op === 'merge'));
 });
