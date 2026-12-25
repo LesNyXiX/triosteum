@@ -75,9 +75,12 @@ jobs:
             const { data: tests } = await github.rest.actions.listWorkflowRuns({
               owner, repo, workflow_id: 'tests.yml', head_sha: sha, event: 'pull_request', per_page: 100,
             });
+            // Зелёный прогон на прежнем main не подтверждает текущую комбинацию веток.
             const canonical = tests.workflow_runs.find(run => run.pull_requests?.some(p =>
-              p.number === number && p.head.sha === sha && p.base.ref === branch));
-            if (!canonical || canonical.head_sha !== sha || canonical.status !== 'completed'
+              p.number === number && p.head.sha === sha && p.base.ref === branch
+                && p.base.sha === context.sha));
+            if (!canonical) return stop('нет штатного прогона для этого PR на актуальном коммите основной ветки');
+            if (canonical.head_sha !== sha || canonical.status !== 'completed'
                 || canonical.conclusion !== 'success') return stop('штатный workflow тестов не завершился успешно');
             const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
               owner, repo, run_id: canonical.id, filter: 'latest',

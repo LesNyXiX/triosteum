@@ -25,7 +25,7 @@ function setup(p={}) {
   const b={comments:[{body,user:{login:'chatgpt-codex-connector[bot]'}}],reviews:[],reviewComments:[]};
   const returned={merged:true};
   const ci = {id: 20, head_sha: sha, status:'completed', conclusion:'success',
-    pull_requests:[{number:39, base:{ref:'main'}, head:{sha}}]};
+    pull_requests:[{number:39, base:{ref:'main', sha:base}, head:{sha}}]};
   const job = {name:'Сайт', head_sha:sha, status:'completed', conclusion:'success'};
   p.change?.({ctx,env,pr,run,b,returned,ci,job});
   const read=(name,data)=>async args=>{calls.push([name,args]);return {data}};
@@ -106,4 +106,14 @@ test('veto added during review checks is respected', async () => {
   await f.run();
   assert.ok(f.calls.some(([op]) => op === 'blocked'));
   assert.ok(!f.calls.some(([op]) => op === 'merge'));
+});
+
+for (const [name, change] of Object.entries({
+  'base advanced before dispatch': ({ci}) => { ci.pull_requests[0].base.sha = 'd'.repeat(40); },
+  'CI did not report base SHA': ({ci}) => { delete ci.pull_requests[0].base.sha; },
+})) test('blocks when ' + name, async () => {
+  const f = setup({change});
+  await f.run();
+  assert.ok(f.calls.some(([op]) => op === 'blocked'));
+  assert.ok(!f.calls.some(([op]) => ['merge', 'comment', 'deploy'].includes(op)));
 });
