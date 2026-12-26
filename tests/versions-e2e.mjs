@@ -34,10 +34,10 @@ try{
   check((await page.locator('.ver-list').innerText()).includes('Перед возвратом'),'текущее состояние предварительно сохранено');
   await page.reload();await page.locator('.node').first().waitFor();await open();await page.waitForFunction(()=>document.querySelectorAll('.ver-row').length===2);
   check(await page.locator('.ver-row').count()===2,'версии остаются после перезагрузки');
-  await page.keyboard.press('Escape');await page.locator('#projBtn').click();await page.getByText('Другое',{exact:true}).click();await open();
+  await page.keyboard.press('Escape');await page.locator('#projBtn').click();await page.locator('#ctx').getByRole('menuitem',{name:'Другое',exact:true}).click();await open();
   await page.waitForFunction(()=>/Версий пока нет/.test(document.querySelector('.ver-list').textContent));
   check(await page.locator('.ver-row').count()===0,'версии разделены по пространствам');
-  await page.keyboard.press('Escape');await page.locator('#projBtn').click();await page.getByText('Версии',{exact:true}).click();
+  await page.keyboard.press('Escape');await page.locator('#projBtn').click();await page.locator('#ctx').getByRole('menuitem',{name:'Версии',exact:true}).click();
   // Обычные резервные копии не должны включать записи ver: в свой список и удалять их при обрезке.
   const stored=await page.evaluate(async()=>{
     const db=window.__tsIDB.db;return await new Promise((ok,fail)=>{const tx=db.transaction('snaps','readonly'),rq=tx.objectStore('snaps').getAll();rq.onsuccess=()=>ok(rq.result.map(v=>({id:v.id,space:v.space})));rq.onerror=fail;});
