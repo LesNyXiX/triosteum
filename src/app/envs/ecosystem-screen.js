@@ -126,10 +126,15 @@
     ], r.right - 230, r.bottom + 5, this);
   });
   $('tsRunHistory').addEventListener('click', function(){ cmpOpen(); cmpTabs('hist'); });
-  $('tsCreate').addEventListener('click', function(){
+  $('tsCreate').addEventListener('click', function(e){
     if(!$('eco').hidden){ closeEco(); $('projBtn').click(); return; }
     if(officeOn()) openMenuAt(newItems(), this.getBoundingClientRect().right - 190, this.getBoundingClientRect().bottom + 5, this);
-    else { var b = $('bAdd'); if(b.getClientRects().length) b.click(); else openCreate(); }
+    else {
+      e.stopPropagation();
+      if(addMenu.hidden || addMenu._anchor !== this){
+        closeAddMenu(); closeCtx(); openAddMenu(this);
+      } else closeAddMenu();
+    }
   });
   function openEco(){
     ecoTrigger = document.activeElement;
