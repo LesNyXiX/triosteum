@@ -4,19 +4,28 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
   await page.addInitScript(() => {
+    if (window !== window.top) return;
     localStorage.setItem('triosteum.profile', JSON.stringify({name:'Демо',org:'Цех'}));
     localStorage.setItem('triosteum.tour', JSON.stringify({done:true}));
     localStorage.setItem('triosteum.ui', JSON.stringify({glow:true}));
+    localStorage.setItem('triosteum.projects', JSON.stringify({cur:'p1',list:[{id:'p1',name:'Доска',env:'code',t:1}]}));
+    localStorage.setItem('triosteum.proj.p1', JSON.stringify({nodes:[],edges:[],notes:[],seq:1,cam:{x:0,y:0,k:1}}));
   });
   await page.goto(new URL('../docs/index.html',import.meta.url).href);
   const glow = page.locator('#glow');
   async function near(x,y,pressed) {
-    await page.waitForTimeout(500);
+    await page.waitForFunction(({x,y,pressed}) => {
+      const el = document.getElementById('glow');
+      if (!el.classList.contains('on') || el.classList.contains('press') !== pressed) return false;
+      const b = el.getBoundingClientRect();
+      return Math.hypot(b.x+b.width/2-x,b.y+b.height/2-y) < 2
+        && (pressed ? b.width < 52 : b.width > 62);
+    }, {x,y,pressed}, {timeout:3000});
     const b = await glow.boundingBox();
-    assert.equal(await glow.evaluate(el=>el.classList.contains('press')), pressed);
-    assert.ok(Math.hypot(b.x+b.width/2-x,b.y+b.height/2-y)<2, 'центр свечения должен оставаться под курсором (pressed='+pressed+')');
     return b.width;
   }
+  await page.locator('#canvas').waitFor();
+  await page.waitForFunction(()=>document.elementFromPoint(900,620)?.closest('#canvas'));
   await page.mouse.move(900,620);
   const normal = await near(900,620,false);
   await page.mouse.down();

@@ -192,9 +192,15 @@ check(await page.evaluate(() => /abc123/.test(sessionStorage.getItem('triosteum.
 check(/TOKEN/.test(await page.$eval('#persBody', (x) => x.textContent)) && !/abc123/.test(await page.$eval('#persBody', (x) => x.innerHTML)), 'в настройках виден секрет, но не его значение');
 
 await page.click('#persClose');
-await page.click('#topRun'); await page.waitForTimeout(1800);
-const ns = await page.locator('#nodes .node[data-id="s"]').boundingBox(); await page.mouse.click(ns.x + ns.width / 2, ns.y + 14); await page.waitForTimeout(200);
-await page.click('#runSel'); await page.waitForTimeout(900);
+if (await page.locator('#runp').isVisible()) await page.click('#runClose');
+await page.locator('#runp').waitFor({state:'hidden'});
+const secretBlock = page.locator('#nodes .node[data-id="s"]');
+await secretBlock.locator('.nt').click();
+check(await secretBlock.evaluate(el=>el.classList.contains('sel')), 'выделен именно блок C#');
+await page.click('#topRun');
+await page.locator('#runp:not(.busy) #runSel:enabled').waitFor({timeout:15000});
+await page.click('#runSel');
+await page.locator('#runp:not(.busy) #runSel:enabled').waitFor({timeout:15000});
 await page.click('.runp-tabs [data-rt="blocks"]');
 check(/ABC123/.test(await page.$eval('#runBlocks', (x) => x.textContent)), 'C#: Secrets.Get берёт значение из настроек');
 
