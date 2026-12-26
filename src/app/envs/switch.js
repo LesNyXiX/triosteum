@@ -3,7 +3,7 @@
     ENV = ENVS[id] || ENVS.code;
     UI.envs = UI.envs || {};
     // первый запуск: текущая палитра остаётся за «Разработкой»
-    if(!UI.envs.code) UI.envs.code = { theme:UI.theme || 'burgundy', accent:UI.accent || null };
+    if(!UI.envs.code) UI.envs.code = { theme:UI.theme || ENV_THEME_DEF.code, accent:UI.accent || null };
     var et = UI.envs[ENV.id] || { theme:ENV_THEME_DEF[ENV.id] || 'burgundy', accent:null };
     UI.theme = et.theme; UI.accent = et.accent;
     applyTheme(); if(!$('pers').hidden) renderPers();

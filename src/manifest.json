@@ -18,7 +18,8 @@
     "styles/admin.css",
     "styles/docgen.css",
     "styles/import-flows.css",
-    "styles/ext.css"
+    "styles/ext.css",
+    "styles/workspace-bars.css"
   ],
   "js": [
     "app/core/langs-plugins.js",

@@ -52,7 +52,7 @@ await fresh.fill('#wcName', 'Иван'); await fresh.fill('#wcOrg', 'Завод'
 check(!(await fresh.$('#welcome')) && await fresh.isVisible('.eco'), 'после входа — выбор среды');
 
 console.log('Среды');
-await page.click('#ecoBtn'); await page.waitForTimeout(300);
+await page.click('#envChip'); await page.waitForTimeout(300);
 check(await page.$$eval('.eco-card', (x) => x.length) >= 2, 'экран экосистемы со средами');
 
 console.log('Ошибки');

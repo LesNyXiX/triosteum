@@ -1,3 +1,4 @@
+import { toggleSettings } from './workspace-ui.mjs';
 import {chromium} from 'playwright';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
@@ -33,10 +34,10 @@ try{
   check((await page.locator('.ver-list').innerText()).includes('Перед возвратом'),'текущее состояние предварительно сохранено');
   await page.reload();await page.locator('.node').first().waitFor();await open();await page.waitForFunction(()=>document.querySelectorAll('.ver-row').length===2);
   check(await page.locator('.ver-row').count()===2,'версии остаются после перезагрузки');
-  await page.keyboard.press('Escape');await page.locator('#projBtn').click();await page.getByText('Другое',{exact:true}).click();await open();
+  await page.keyboard.press('Escape');await page.locator('#projBtn').click();await page.locator('#ctx').getByRole('menuitem',{name:'Другое',exact:true}).click();await open();
   await page.waitForFunction(()=>/Версий пока нет/.test(document.querySelector('.ver-list').textContent));
   check(await page.locator('.ver-row').count()===0,'версии разделены по пространствам');
-  await page.keyboard.press('Escape');await page.locator('#projBtn').click();await page.getByText('Версии',{exact:true}).click();
+  await page.keyboard.press('Escape');await page.locator('#projBtn').click();await page.locator('#ctx').getByRole('menuitem',{name:'Версии',exact:true}).click();
   // Обычные резервные копии не должны включать записи ver: в свой список и удалять их при обрезке.
   const stored=await page.evaluate(async()=>{
     const db=window.__tsIDB.db;return await new Promise((ok,fail)=>{const tx=db.transaction('snaps','readonly'),rq=tx.objectStore('snaps').getAll();rq.onsuccess=()=>ok(rq.result.map(v=>({id:v.id,space:v.space})));rq.onerror=fail;});
@@ -51,7 +52,7 @@ try{
   await page.keyboard.press('Escape');await page.locator('.node[data-id="a"]').dblclick();await page.locator('#code').fill('int run(){ return 17; }');await page.locator('#backBtn').click();
   await page.clock.fastForward(30*60*1000);await open();await page.waitForFunction(()=>document.querySelectorAll('.ver-row').length===3);
   check((await page.locator('.ver-list').innerText()).includes('Автоматическая версия'),'изменённая схема сохраняется каждые 30 минут');
-  await page.keyboard.press('Escape');await page.locator('#setBtn').click();
+  await page.keyboard.press('Escape');await toggleSettings(page);
   await page.locator('.bk-bar button').filter({hasText:'Сделать копию сейчас'}).click();await page.waitForTimeout(400);
   check(await page.locator('.bk-row').count()<=2,'версии схем не попадают в список полных резервных копий');
   await page.locator('#pers button[aria-label="Закрыть"]').click();await open();await page.waitForFunction(()=>document.querySelectorAll('.ver-row').length===3);

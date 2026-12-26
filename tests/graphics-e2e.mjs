@@ -1,3 +1,4 @@
+import { environmentAction } from './workspace-ui.mjs';
 // Фоторедактор и векторная графика: инструменты, слои, история, экспорт, сохранение.
 // Запуск: npm run build && node tests/graphics-e2e.mjs   (SHOTS=/tmp — сохранить скриншоты)
 import { chromium } from 'playwright';
@@ -27,8 +28,8 @@ const errors = [];
 page.on('pageerror', (e) => { if (!/sandboxed/.test(e.message)) errors.push(e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' ')); });
 await page.goto(URL); await page.waitForTimeout(800);
 async function openDemo(env) {
-  await page.click('#ecoBtn'); await page.waitForTimeout(200);
-  await page.locator('#ecoGrid .eco-card.go', { hasText: env }).locator('button', { hasText: 'Пример' }).click(); await page.waitForTimeout(1200);
+  await page.click('#envChip'); await page.waitForTimeout(200);
+  await environmentAction(page, env, 'Пример'); await page.waitForTimeout(1200);
 }
 const px = (x, y) => page.evaluate(([x, y]) => Array.from(document.getElementById('ieCanvas').getContext('2d').getImageData(x, y, 1, 1).data), [x, y]);
 async function canvasPoint(x, y) { const b = await page.locator('#ieCanvas').boundingBox(); const w = await page.$eval('#ieCanvas', (c) => c.width); const k = b.width / w; return { x: b.x + x * k, y: b.y + y * k }; }

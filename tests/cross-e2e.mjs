@@ -1,3 +1,4 @@
+import { workspaceAction } from './workspace-ui.mjs';
 // Сквозная компиляция: запрос ссылается на таблицу и блок из других пространств и сред —
 // Triosteum ставит живые ссылки и компилирует всё одним маршрутом (без ИИ и с ИИ).
 // Запуск: npm run build && node tests/cross-e2e.mjs
@@ -65,7 +66,7 @@ bt = await blocksTxt();
 check(/Записей на выходе: 3/.test(bt) || /Записей: 3/.test(bt), 'ссылка живая: новая строка из источника попала в расчёт');
 
 console.log('С ИИ: архитектор использует найденное вместо того, чтобы писать заново');
-await closeRes(); await page.click('#claudeMore'); await page.waitForTimeout(150);
+await closeRes(); await workspaceAction(page, 'Подключения ИИ'); await page.waitForTimeout(150);
 await page.click('#claudeP .clp-seg [data-prov="claude"]'); await page.waitForTimeout(100);
 await page.fill('#claudeP input[type=password]', 'sk-ant-test');
 await page.click('#claudeP button:has-text("Сохранить и включить")'); await page.waitForTimeout(300);

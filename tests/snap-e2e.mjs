@@ -1,3 +1,4 @@
+import { boardAction, toggleSettings } from './workspace-ui.mjs';
 // Прилипание окон к краям, как в Windows: половины, четверти, граница со средой, отлипание.
 // Запуск: npm run build && node tests/snap-e2e.mjs
 import { chromium } from 'playwright';
@@ -34,7 +35,7 @@ const reloadKeep = async () => {
 };
 
 console.log('Половины');
-await page.click('#bScheme'); await page.waitForTimeout(400);
+await boardAction(page, '#bScheme', 'Целостный код схемы'); await page.waitForTimeout(400);
 const hd = await box('#schemeW .pers-h');
 await page.mouse.move(hd.x + 80, hd.y + 14); await page.mouse.down(); await page.mouse.move(hd.x + 110, hd.y + 40, { steps: 4 }); await page.mouse.move(row.x + row.width - 3, row.y + 400, { steps: 14 });
 check(await page.isVisible('.snap-ghost.on'), 'у правого края видно, куда встанет окно');
@@ -55,7 +56,7 @@ check(near(w.width, row.width / 2, 14), 'двойной щелчок по гра
 
 console.log('Сохранение и закрытие');
 await reloadKeep();
-await page.click('#bScheme'); await page.waitForTimeout(500);
+await boardAction(page, '#bScheme', 'Целостный код схемы'); await page.waitForTimeout(500);
 w = await box('#schemeW');
 check(near(w.x + w.width, row.x + row.width, 8) && near(w.width, row.width / 2, 14), 'после перезагрузки окно открывается прилипшим');
 await page.click('#schemeW button[aria-label="Закрыть"]'); await page.waitForTimeout(450);
@@ -63,9 +64,9 @@ c = await box('#canvas');
 check(near(c.x + c.width, row.x + row.width, 4), 'окно закрыли — доска снова во всю ширину');
 
 console.log('Четверти и верх/низ');
-await page.click('#bScheme'); await page.waitForTimeout(500);
+await boardAction(page, '#bScheme', 'Целостный код схемы'); await page.waitForTimeout(500);
 await dragHead('#schemeW', row.x + row.width - 3, row.y + 3);
-await page.click('#setBtn'); await page.waitForTimeout(400);
+await toggleSettings(page); await page.waitForTimeout(400);
 await dragHead('#pers', row.x + row.width - 3, row.y + row.height - 3);
 w = await box('#schemeW'); const p2 = await box('#pers');
 check(near(w.height, row.height / 2, 14) && near(p2.height, row.height / 2, 14) && near(w.x, p2.x, 4) && p2.y > w.y + w.height - 12, 'правый верхний и правый нижний углы — окна одно над другим');

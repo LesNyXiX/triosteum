@@ -1,4 +1,7 @@
   setEnv(curProj().env || 'code');
+  tsRoomButtons($('tsRooms'), false);
+  $('tsFit').addEventListener('click', fitView);
+  renderTsProjects();
   if(hist.last === null) commitHist();      // исходное состояние — чтобы первое действие можно было отменить
   applyTheme();
   renderChips();

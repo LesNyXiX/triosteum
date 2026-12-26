@@ -1,3 +1,4 @@
+import { environmentAction, toggleSettings } from './workspace-ui.mjs';
 // Универсальность: встряхивание блоков, общий буфер между средами, единая компиляция,
 // открытие блока в родной среде, схема файлов (связи с чем угодно, открепление, ×, комментарии,
 // заметки, ПКМ), картинки в таблицах, формат .tsm, шестерёнка настроек.
@@ -56,17 +57,17 @@ check(await page.isVisible('#editor') && await page.$$eval('#nodes .node', (x) =
 await page.click('#bBack').catch(() => {}); await page.waitForTimeout(200);
 if (await page.isVisible('#editor')) { await page.keyboard.press('Escape'); await page.locator('button', { hasText: 'На доску' }).first().click().catch(() => {}); }
 await page.waitForTimeout(300);
-await page.click('#setBtn'); await page.waitForTimeout(250);
+await toggleSettings(page); await page.waitForTimeout(250);
 check(await page.isVisible('#pers'), 'шестерёнка открыла настройки в «Разработке»');
-await page.click('#setBtn'); await page.waitForTimeout(500);
+await toggleSettings(page); await page.waitForTimeout(500);
 check(!(await page.isVisible('#pers')), 'повторное нажатие закрыло настройки');
 
 console.log('Общий буфер между средами и единая компиляция');
 if (await page.isVisible('#editor')) { await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /доск/i.test(x.getAttribute('aria-label') || x.textContent) && x.offsetParent); if (b) b.click(); }); await page.waitForTimeout(300); }
 await page.locator('#nodes .node', { hasText: 'Виджет' }).first().click(); await page.waitForTimeout(150);
 await page.keyboard.press('Control+c'); await page.waitForTimeout(200);
-await page.click('#ecoBtn'); await page.waitForTimeout(200);
-await page.locator('#ecoGrid .eco-card.go', { hasText: 'Офис' }).locator('button', { hasText: 'Пример офиса' }).click(); await page.waitForTimeout(900);
+await page.click('#envChip'); await page.waitForTimeout(200);
+await environmentAction(page, 'Офис', 'Пример офиса'); await page.waitForTimeout(900);
 await page.click('#otabs .otab.fixed[data-tab="auto"]'); await page.waitForTimeout(400);
 const before = await page.$$eval('#nodes .node', (x) => x.length);
 await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
@@ -116,9 +117,9 @@ check((await page.textContent('#envName')) === officeEnv, 'вернулись в
 
 console.log('Схема файлов');
 await page.click('#otabs .otab.fixed[data-tab="map"]'); await page.waitForTimeout(500);
-await page.click('#setBtn'); await page.waitForTimeout(200);
+await toggleSettings(page); await page.waitForTimeout(200);
 check(await page.isVisible('#pers'), 'шестерёнка работает и в офисе');
-await page.click('#setBtn'); await page.waitForTimeout(500);
+await toggleSettings(page); await page.waitForTimeout(500);
 const wrapB = await page.locator('#fmWrap').boundingBox();
 await page.mouse.click(wrapB.x + wrapB.width - 120, wrapB.y + wrapB.height - 60, { button: 'right' }); await page.waitForTimeout(250);
 const menu = await page.textContent('#ctx');
@@ -196,8 +197,8 @@ await page.setInputFiles('input[type=file][accept^=".tsm,.json"]', tmp); await p
 check(/Из файла tsm/.test(await page.textContent('#projName')), '.tsm открыт как новое пространство');
 
 console.log('Фоторедактор: копировать и вставить');
-await page.click('#ecoBtn'); await page.waitForTimeout(200);
-await page.locator('#ecoGrid .eco-card.go', { hasText: 'Фоторедактор' }).locator('button', { hasText: 'Пример' }).click(); await page.waitForTimeout(1200);
+await page.click('#envChip'); await page.waitForTimeout(200);
+await environmentAction(page, 'Фоторедактор', 'Пример'); await page.waitForTimeout(1200);
 const L0 = await page.$$eval('.ie-layer', (x) => x.length);
 await page.locator('.ribbon .rb', { hasText: 'Коррекция' }).focus();
 await page.keyboard.press('Control+c'); await page.waitForTimeout(200); await page.keyboard.press('Control+v'); await page.waitForTimeout(900);

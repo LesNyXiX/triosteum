@@ -17,7 +17,15 @@
   function dockKeyOf(btn){ return btn && btn._dk; }
   function dockSideOf(btn){ var d = btn && btn.closest && btn.closest('.dock'); return d ? d.dataset.side : 'left'; }
   function dockRefresh(){
-    var map = UI.dock || {}, ord = UI.dockOrder || {};
+    if(!UI.dock){
+      UI.dock = {};
+      ['bLib','bScheme','bCreate','tool-select','bAdd','bBuild','tool-text','bTextSize','bKeys','tool-pan','tsFit'].forEach(function(key){ UI.dock[key] = 'bottom'; });
+    }
+    var map = UI.dock, ord = UI.dockOrder || {};
+    var compact = map['tool-select'] === 'bottom' && !Object.keys(ord).length &&
+      Object.keys(map).every(function(key){ return map[key] === 'bottom'; });
+    document.body.classList.toggle('ts-default-tools', compact);
+    if(compact){ map['tool-pan'] = 'bottom'; map.tsFit = 'bottom'; }
     // левая панель: свой порядок кнопок; разделители остаются на своих местах
     var leftKeys = DOCK_ORIG.filter(function(c){ return c._dk && !(map[c._dk] && map[c._dk] !== 'left'); }).map(function(c){ return c._dk; });
     if(ord.left && ord.left.length){ var want = ord.left.filter(function(k){ return leftKeys.indexOf(k) >= 0; }); leftKeys = want.concat(leftKeys.filter(function(k){ return want.indexOf(k) < 0; })); }

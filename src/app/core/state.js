@@ -1,4 +1,4 @@
-  var TOOL_NAMES = { select:'Выбор и перемещение', block:'Блок', hub:'Связующая точка', text:'Текст' };
+  var TOOL_NAMES = { pan:'Рука', select:'Выбор и перемещение', block:'Блок', hub:'Связующая точка', text:'Текст' };
   var COLORS = {
     python: ['#3776AB', '#FFD43B'],
     html:   ['#E34F26', '#F0DB4F'],

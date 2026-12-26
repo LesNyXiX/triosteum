@@ -5,7 +5,7 @@
   var EDOCK = { el:null, items:[], raf:0, mx:null, hideT:0 };
   var ED_BASE = 46, ED_MAX = 76, ED_RANGE = 150;
   function envIc(k){ var e = ENVS[k]; return e.ic || (k === 'code' ? '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>' : '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>'); }
-  function envDockMode(){ return UI.envDock || 'mini'; }
+  function envDockMode(){ return UI.envDock || 'auto'; }
   var ED_IDLE = 3000;
   function envDockBuild(){
     if(EDOCK.el || PANE) return;

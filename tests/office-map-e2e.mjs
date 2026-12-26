@@ -1,3 +1,4 @@
+import { environmentAction } from './workspace-ui.mjs';
 // Офис: схема файлов (связи, связывание линией, компиляция) и мастер функций.
 // Запуск: npm run build && node tests/office-map-e2e.mjs
 import { chromium } from 'playwright';
@@ -20,8 +21,8 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => { if (!/sandboxed/.test(e.message)) errors.push(e.message); });
 await page.goto(URL); await page.waitForTimeout(800);
-await page.click('#ecoBtn'); await page.waitForTimeout(200);
-await page.locator('#ecoGrid .eco-card.go', { hasText: 'Офис' }).locator('button', { hasText: 'Пример офиса' }).click(); await page.waitForTimeout(800);
+await page.click('#envChip'); await page.waitForTimeout(200);
+await environmentAction(page, 'Офис', 'Пример офиса'); await page.waitForTimeout(800);
 
 console.log('Схема файлов');
 await page.click('#otabs .otab.fixed[data-tab="map"]'); await page.waitForTimeout(500);

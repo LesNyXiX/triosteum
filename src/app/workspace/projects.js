@@ -31,7 +31,30 @@
   });
   function curProj(){ return PROJ.list.filter(function(p){ return p.id === PROJ.cur; })[0] || PROJ.list[0]; }
   function saveProj(){ Repo.saveSpaceList(PROJ); }
-  function showProjName(){ var p = curProj(); $('projName').textContent = p.name; document.title = p.name + ' — Triosteum'; }
+  function showProjName(){ var p = curProj(); $('projName').textContent = p.name; document.title = p.name + ' — Triosteum'; var lp = localProfile(); $('tsOrgName').textContent = (SERVER && SERVER.org && SERVER.org.name) || (lp && lp.org) || 'Рабочее пространство'; renderTsProjects(); }
+  function tsPinnedIds(){
+    var ids = Repo.pref('sidebarPinned', []);
+    return Array.isArray(ids) ? ids : [];
+  }
+  function toggleTsPin(){
+    var ids = tsPinnedIds(), id = curId(), pinned = ids.indexOf(id) >= 0;
+    Repo.setPref('sidebarPinned', pinned ? ids.filter(function(x){ return x !== id; }) : ids.concat(id));
+    renderTsProjects();
+  }
+  function renderTsProjects(){
+    if(typeof SVGI !== 'function') return;
+    var box = $('tsProjects');
+    var pins = tsPinnedIds().map(function(id){ return PROJ.list.find(function(p){ return p.id === id; }); }).filter(Boolean);
+    var isPinned = pins.length > 0;
+    var projects = pins.length ? pins : PROJ.list.slice().sort(function(a,b){ return b.t-a.t; }).slice(0,4);
+    box.replaceChildren(h('div', { 'class':'ts-nav-label', text:isPinned ? 'Закреплено' : 'Недавние пространства' }));
+    projects.forEach(function(p){
+      var b = h('button', { type:'button', 'class':'ts-nav-link', text:p.name, 'aria-current':p.id === curId() && $('eco').hidden ? 'page' : null,
+        on:{ click:function(){ closeEco(); tsCloseNav(); switchProj(p.id); } } });
+      b.prepend(h('span', { 'class':'ts-room-icon','aria-hidden':'true',html:tsIcon(p.env === 'docs' ? 'note' : 'flow') }));
+      box.appendChild(b);
+    });
+  }
   function uniqueName(name){
     var base = (name || 'Пространство').trim() || 'Пространство', n = base, i = 2;
     while(PROJ.list.some(function(p){ return p.name === n; })) n = base + ' ' + (i++);
@@ -224,6 +247,7 @@
     return items.concat([{ sep:true },
       { label:'Создать пространство', icon:'plus', sub:Object.keys(ENVS).map(function(k){ return { label:'В среде «' + ENVS[k].name + '»', swatch:ENVS[k].color, act:function(){ newProj(k === 'docs' ? 'Документооборот' : 'Новое пространство', null, k); toast('Создано пустое пространство · ' + ENVS[k].name); } }; }) },
       { label:'Экосистема — все среды…', icon:'all', act:openEco },
+      { label:tsPinnedIds().indexOf(curId()) >= 0 ? 'Открепить от боковой панели' : 'Закрепить в боковой панели', icon:'folder', act:toggleTsPin },
       { label:'Переименовать…', icon:'edit', act:renameProj },
       { label:'Дублировать', icon:'copy', act:dupProj },
       { sep:true }].concat(shareItems()).concat([{ sep:true },

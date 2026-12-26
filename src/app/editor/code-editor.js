@@ -78,7 +78,8 @@
     applyCursor(); applyCam(); status();
     if(!isEd) placePop();
     if(typeof OF === 'object' && OF) ofApplyMode();
-    $('topRun').textContent = 'Запустить';
+    $('screenName').textContent = isEd ? 'Редактор кода' : 'Редактор процесса';
+    $('topRun').textContent = isEd ? 'Запустить код' : 'Запустить';
   }
   function loadDoc(){
     var l = cur(), n = docNode(), p = docPlugin();

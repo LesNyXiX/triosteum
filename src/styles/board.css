@@ -332,7 +332,7 @@
   /* производительность: пока доска двигается, без размытия под заметками; слои с transform — на видеокарте */
   .canvas.moving .note{-webkit-backdrop-filter:none;backdrop-filter:none}
   .canvas.moving .world{will-change:transform}
-  .glow{will-change:transform}
+  .glow{will-change:translate,scale}
   .node.dragging,.note.dragging{will-change:transform,left,top}
   .edges{contain:layout style}
   .edges-live{will-change:transform;z-index:0}
