@@ -61,6 +61,21 @@ async function visit(url, version, width, narrow) {
   }
   await screenshot(page, 'board');
   if (changed) {
+    const create = page.locator('#tsCreate');
+    const addMenu = page.locator('#addMenu');
+    if (narrow) await create.tap();
+    else await create.click();
+    assert.ok(await addMenu.isVisible(), 'верхний плюс оставляет меню добавления открытым');
+    assert.equal(await create.getAttribute('aria-expanded'), 'true');
+    await page.keyboard.press('Escape');
+    assert.equal(await create.getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator(':focus').getAttribute('id'), 'tsCreate');
+
+    await create.press('Enter');
+    await addMenu.waitFor({ state: 'visible' });
+    await page.locator('#screenName').click();
+    assert.equal(await addMenu.isVisible(), false, 'клик вне меню закрывает его');
+
     const node = page.locator('#canvas .node').first();
     await node.click();
     assert.ok(await node.evaluate(el => el.classList.contains('sel')), 'на доске выделен блок');
