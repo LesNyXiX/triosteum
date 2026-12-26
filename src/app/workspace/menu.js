@@ -13,6 +13,7 @@
     x = Math.min(x, window.innerWidth - w - 8); y = Math.min(y, window.innerHeight - hh - 8);
     ctxEl.style.left = (Math.max(8, x) / z) + 'px'; ctxEl.style.top = (Math.max(8, y) / z) + 'px';
     if(anchor){
+      ctxAnchor = anchor;
       anchor.setAttribute('aria-expanded', 'true');
       var mo = new MutationObserver(function(){ if(ctxEl.hidden){ anchor.setAttribute('aria-expanded', 'false'); mo.disconnect(); } });
       mo.observe(ctxEl, { attributes:true, attributeFilter:['hidden'] });

@@ -18,7 +18,7 @@
     if(!camMoving){ camMoving = true; el.canvas.classList.add('moving'); }
     clearTimeout(camMoveT); camMoveT = setTimeout(function(){ camMoving = false; el.canvas.classList.remove('moving'); }, 180);
   }
-  function camUi(){ var z = Math.round(G.cam.k * 100) + '%'; if(el.zVal.textContent !== z) el.zVal.textContent = z; if(S.view === 'canvas') status(); miniDraw(); }
+  function camUi(){ var z = Math.round(G.cam.k * 100) + '%'; if(el.zVal.textContent !== z){ el.zVal.textContent = z; $('zReset').setAttribute('aria-label', z + ' — сбросить масштаб'); } if(S.view === 'canvas') status(); miniDraw(); }
   var camUiT = 0, camMoving = false, camMoveT = 0, camK = null;
   function toWorld(cx, cy){
     var r = el.canvas.getBoundingClientRect(), c = G.cam;

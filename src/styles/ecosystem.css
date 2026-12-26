@@ -4,7 +4,6 @@
   .env-chip{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line2);background:var(--bg);color:var(--ink);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
   .env-chip:hover{border-color:var(--red)}
   .env-chip i{width:8px;height:8px;border-radius:50%;flex:none}
-  @media (max-width:480px){ .env-chip span{display:none} .env-chip{padding:0 9px} }
   .eco-back{position:fixed;inset:0;z-index:85;display:flex;align-items:flex-start;justify-content:center;padding:5vh 12px;background:rgba(0,0,0,.55);overflow:auto}
   .eco-back[hidden]{display:none}
   .eco{width:min(1040px,100%);padding:22px 24px;border-radius:16px;background:var(--panel);border:1px solid var(--line2);box-shadow:0 30px 80px rgba(0,0,0,.6);zoom:var(--ui,1)}

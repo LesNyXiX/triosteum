@@ -44,7 +44,9 @@
       // связь, которая сейчас двигается, — в отдельном лёгком слое: большой слой всех связей не перерисовывается каждый кадр
       if(r.g.parentNode !== edgeLiveG) edgeLiveG.appendChild(r.g);
       r.line.setAttribute('d', d); r.hit.setAttribute('d', d);
+      r.start.setAttribute('cx', p.x); r.start.setAttribute('cy', p.y);
       r.end.setAttribute('cx', q.x); r.end.setAttribute('cy', q.y); r.handle.setAttribute('cx', q.x); r.handle.setAttribute('cy', q.y);
+      if(r.label){ r.label.setAttribute('x', (p.x + q.x) / 2); r.label.setAttribute('y', (p.y + q.y) / 2 - 7); }
       any = true;
     });
     miniDraw();
@@ -84,8 +86,15 @@
       edgePaths[e.id] = line;
       var endC = svg('circle', { 'class':'edge-end', cx:q.x, cy:q.y, r:5, fill:cb, stroke:'#12090B', 'stroke-width':2 });
       var handleC = svg('circle', { 'class':'edge-handle', cx:q.x, cy:q.y, r:12, 'data-edge':e.id, 'data-end':'to' });
-      g.appendChild(endC); g.appendChild(handleC);
-      edgeEls[e.id] = { g:g, gr:gr, line:line, hit:g.querySelector('.edge-hit'), end:endC, handle:handleC };
+      var startC = svg('circle', { 'class':'edge-start', cx:p.x, cy:p.y, r:4 });
+      g.appendChild(startC); g.appendChild(endC); g.appendChild(handleC);
+      var label = null;
+      if(typeof e.label === 'string' && e.label.trim()){
+        label = svg('text', { 'class':'ts-edge-label', x:(p.x + q.x) / 2, y:(p.y + q.y) / 2 - 7 });
+        label.textContent = e.label;
+        g.appendChild(label);
+      }
+      edgeEls[e.id] = { g:g, gr:gr, line:line, hit:g.querySelector('.edge-hit'), start:startC, end:endC, handle:handleC, label:label };
       var len = e.taps && e.taps.length ? line.getTotalLength() : 0;
       // точки на связи: блоки, подключённые в поток
       sortedTaps(e).forEach(function(tp, i){
@@ -185,7 +194,7 @@
     d.className = 'node'; d.dataset.id = n.id;
     d.style.setProperty('--c1', c[0]); d.style.setProperty('--c2', c[1]);
     d.style.left = n.x + 'px'; d.style.top = n.y + 'px';
-    d.innerHTML = '<div class="node-in"><div class="nh"><span class="ldot"></span><span class="ln"></span></div><div class="nt"></div><div class="nd"></div></div>' +
+    d.innerHTML = '<div class="node-in"><div class="ts-node-head"><span class="ldot"></span><div class="nt"></div></div><div class="nd"></div><div class="ts-node-state"><span class="ts-node-state-dot"></span><span class="ln"></span></div></div>' +
       '<span class="stem"></span><span class="port-dot" title="Потяните к другому блоку"></span>' +
       '<button type="button" class="xbtn" aria-label="Удалить блок" title="Удалить блок"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
       '<span class="rz" title="Потяните, чтобы изменить размер (Shift — пропорционально)"></span>' +
@@ -204,7 +213,9 @@
       d.querySelector('.hub-lang').textContent = isDocs() ? 'сбор' : shortName(l);
       d.querySelector('.xbtn').setAttribute('aria-label', 'Удалить связующую точку');
     }
+    d.querySelector('.ldot').innerHTML = tsIcon(n.src || n.lang === 'sheet' ? 'table' : n.lang === 'cond' ? 'branch' : n.lang === 'step' ? 'person' : n.lang === 'send' ? 'check' : n.lang === 'doc' ? 'note' : isParamKind(n.lang) ? 'calc' : 'code');
     d.querySelector('.ln').textContent = shortName(l);
+    d.dataset.kindLabel = shortName(l);
     d.querySelector('.nt').textContent = n.name;
     d.querySelector('.nt').title = n.name;
     var nd = d.querySelector('.nd'), ndt = (isDocs() && isParamKind(n.lang) ? autoDesc(n) : '') || n.desc || autoDesc(n) || 'ПКМ — настройки · 2× — открыть · потрясти — отцепить связи';

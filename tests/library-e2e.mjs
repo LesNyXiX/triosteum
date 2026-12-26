@@ -1,3 +1,4 @@
+import { boardAction } from './workspace-ui.mjs';
 // Библиотека по разделам и окно «Поиск и команды» с разделами.
 // Запуск: npm run build && node tests/library-e2e.mjs
 import { chromium } from 'playwright';
@@ -15,7 +16,7 @@ await page.addInitScript(() => { localStorage.setItem('triosteum.profile', JSON.
 await page.goto(URL); await page.waitForTimeout(900);
 
 console.log('Библиотека');
-await page.click('#bLib'); await page.waitForTimeout(400);
+await boardAction(page, '#bLib', 'Библиотека плагинов'); await page.waitForTimeout(400);
 const cats = await page.$$eval('.lib-cat .nm', (x) => x.map((e) => e.textContent));
 check(cats.length >= 9 && cats.includes('Финансы и экономика') && cats.includes('Склад и закупки'), 'слева разделы: ' + cats.length);
 const total = Number((await page.textContent('.lib-cat.on .n')).trim());

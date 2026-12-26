@@ -19,10 +19,13 @@ await ctx.addInitScript(() => {
   if (localStorage.getItem('triosteum.projects')) return;
   localStorage.setItem('triosteum.projects', JSON.stringify({ cur: 'p1', list: [{ id: 'p1', name: 'Доска', t: Date.now() }] }));
   localStorage.setItem('triosteum.proj.p1', JSON.stringify({ nodes: [{ id: 'a', name: 'Блок', lang: 'python', x: 300, y: 200, codes: {}, pluginId: null, family: null, desc: '', colors: null }], edges: [], notes: [], cam: { x: 0, y: 0, k: 1 }, seq: 3 }));
+  // Existing custom layout should survive the new default dock.
+  localStorage.setItem('triosteum.ui', JSON.stringify({dock:{},dockOrder:{}}));
   localStorage.setItem('triosteum.profile', JSON.stringify({ name: 'Тест', org: 'Завод' }));
 });
 const page = await ctx.newPage();
 const errors = [];
+const settings = async () => { await page.click('#tsMore'); await page.getByRole('menuitem',{name:'Настройки',exact:true}).click(); };
 page.on('pageerror', (e) => { if (!/sandboxed/.test(e.message)) errors.push(e.message); });
 await page.goto(URL); await page.waitForTimeout(900);
 const dockOf = (sel) => page.$eval(sel, (b) => { const d = b.closest('.dock'); return d ? d.dataset.side : null; });
@@ -64,7 +67,7 @@ check(await dockOf('#bLib') === 'top' && await dockOf('#bAdd') === 'right' && aw
 await drag('#bTextSize', row.x + 20, row.y + row.height / 2);
 check(await dockOf('#bTextSize') === 'left' && await page.isHidden('.dock-bottom'), 'кнопку вернули влево — пустая нижняя панель исчезла');
 // выбор края в настройках
-await page.click('#setBtn'); await page.waitForTimeout(300);
+await settings(); await page.waitForTimeout(300);
 await page.selectOption('#persBody select[aria-label="Где кнопка «Конструктор»"]', 'bottom'); await page.waitForTimeout(150);
 check(await dockOf('#bBuild') === 'bottom', 'в Персонализации у кнопки выбирается край');
 await page.click('#persBody button:has-text("Вернуть все кнопки на панель слева")'); await page.waitForTimeout(200);
@@ -87,7 +90,7 @@ check((await page.$$eval('.dock-top > .tool', (x) => x.map((b) => b.id))).join()
 await reloadKeep(); await page.waitForTimeout(900);
 const l2 = await leftIds();
 check(l2.indexOf('bCreate') < l2.indexOf('bAdd') && (await page.$$eval('.dock-top > .tool', (x) => x.map((b) => b.id))).join() === 'bScheme,bLib', 'новый порядок сохраняется после перезагрузки');
-await page.click('#setBtn'); await page.waitForTimeout(300);
+await settings(); await page.waitForTimeout(300);
 const before = await leftIds();
 await page.click('#persBody button[aria-label="«Добавление элементов» — на место раньше"]'); await page.waitForTimeout(150);
 const after = await leftIds();
@@ -99,7 +102,7 @@ console.log('Закреплённые шапки окон');
 const pinned = async (scroller, head) => { const h0 = await page.locator(head).boundingBox(); await page.$eval(scroller, (x) => { x.scrollTop = 400; }); await page.waitForTimeout(100); const h1 = await page.locator(head).boundingBox(); const moved = await page.$eval(scroller, (x) => x.scrollTop); return moved > 0 && Math.abs(h1.y - h0.y) < 1; };
 await page.click('#persClose'); await page.waitForTimeout(200);
 await page.setViewportSize({ width: 1440, height: 560 });
-await page.click('#claudeMore'); await page.click('#claudeP [data-prov="ollama"]'); await page.waitForTimeout(200);
+await page.click('#tsMore'); await page.getByRole('menuitem',{name:'Подключения ИИ',exact:true}).click(); await page.click('#claudeP [data-prov="ollama"]'); await page.waitForTimeout(200);
 check(await pinned('#claudeP .clp-b', '#claudeP .clp-h'), 'окно «ИИ в Triosteum»: шапка на месте при прокрутке');
 await page.click('#claudePClose');
 const nb = await page.locator('#nodes .node').first().boundingBox();
@@ -121,7 +124,7 @@ await page.click('#askYes'); await page.waitForTimeout(250);
 check(await count() === 0, 'подтвердили — пространство очищено');
 await menuClick('Вернуть');
 check(await count() === 1, '«Вернуть» возвращает очищенное');
-await page.click('#setBtn'); await page.waitForTimeout(300);
+await settings(); await page.waitForTimeout(300);
 check(await page.$$eval('#persBody .clr-grid button', (x) => x.length) >= 6, 'те же кнопки очистки — в настройках');
 await page.click('#persBody .clr-grid button:has-text("Очистить доску")'); await page.waitForTimeout(200);
 await page.click('#askYes'); await page.waitForTimeout(250);
@@ -130,7 +133,7 @@ await page.click('#persClose'); await page.waitForTimeout(200);
 await menuClick('Вернуть'); check(await count() === 1, 'и её тоже можно вернуть');
 
 console.log('Редактор тем');
-if (await page.isHidden('#pers')) { await page.keyboard.press('Escape'); await page.click('#setBtn'); await page.waitForTimeout(300); }
+if (await page.isHidden('#pers')) { await page.keyboard.press('Escape'); await settings(); await page.waitForTimeout(300); }
 const cssv = (n) => page.evaluate((x) => getComputedStyle(document.documentElement).getPropertyValue(x).trim(), n);
 const setColor = (sel, v) => page.$eval(sel, (i, v) => { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, v);
 const red0 = await cssv('--red');
@@ -156,7 +159,7 @@ check(await page.$$eval('#persBody .theme-w', (x) => x.length) === tiles0 + 1 &&
 await reloadKeep(); await page.waitForTimeout(1200);
 check(await cssv('--bg') === '#F4F7FB', 'своя тема сохраняется после перезагрузки');
 // вернуть исходную «Графит»
-await page.click('#setBtn'); await page.waitForTimeout(300);
+await settings(); await page.waitForTimeout(300);
 await page.click('#persBody .theme-w:has-text("Графит") .theme-ed'); await page.waitForTimeout(300);
 await page.click('#themeEdBody button:has-text("Вернуть как было")'); await page.waitForTimeout(150);
 await page.click('#themeEdBody button:has-text("Сохранить")'); await page.waitForTimeout(200);
@@ -173,7 +176,7 @@ check(!/Утро/.test(await page.$eval('#persBody .themes', (x) => x.textConten
 
 console.log('Свои горячие клавиши');
 {
-  if (!(await page.isVisible('#pers'))) { await page.click('#setBtn'); await page.waitForTimeout(400); }
+  if (!(await page.isVisible('#pers'))) { await settings(); await page.waitForTimeout(400); }
   const libKey = page.locator('.docks-grid .tgl', { hasText: 'Библиотека плагинов' }).locator('.key-set');
   await libKey.scrollIntoViewIfNeeded(); await libKey.click(); await page.waitForTimeout(100);
   check(/нажмите/.test(await libKey.textContent()), 'нажали на клавишу — ждёт новую');
@@ -192,7 +195,7 @@ console.log('Свои горячие клавиши');
   check(await page.isVisible('#lib'), 'K на доске открывает библиотеку');
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   check(/K/.test(await page.getAttribute('#bLib', 'data-key')), 'клавиша видна в подсказке кнопки');
-  await page.click('#setBtn'); await page.waitForTimeout(400);
+  await settings(); await page.waitForTimeout(400);
   const rs = page.locator('button', { hasText: 'Вернуть клавиши по умолчанию' }); await rs.scrollIntoViewIfNeeded(); await rs.click(); await page.waitForTimeout(300);
   check((await page.locator('.docks-grid .tgl', { hasText: 'Библиотека плагинов' }).locator('.key-set').textContent()).trim() === 'L', 'сброс — снова L');
   await page.click('#pers button[aria-label="Закрыть"]'); await page.waitForTimeout(300);

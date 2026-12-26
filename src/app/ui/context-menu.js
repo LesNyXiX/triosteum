@@ -1,5 +1,5 @@
   /* ---------- контекстное меню доски (правая кнопка по пустому месту) ---------- */
-  var ctxEl = $('ctx'), ctxPoint = null;
+  var ctxEl = $('ctx'), ctxPoint = null, ctxAnchor = null;
   var IC = {
     plus:'<rect x="4" y="5" width="16" height="14" rx="3"/><path d="M12 9v6M9 12h6"/>',
     hub:'<circle cx="12" cy="12" r="3.5"/><path d="M3 7l5.5 3M3 17l5.5-3M16 12h5"/>',
@@ -24,7 +24,7 @@
     var ic = h('span', { 'class':'ic' }); if(o.swatch) ic.innerHTML = '<i style="display:block;width:12px;height:12px;border-radius:3px;background:' + o.swatch + '"></i>'; else ic.innerHTML = ico(o.icon);
     b.appendChild(ic); b.appendChild(h('span', { 'class':'lbl', text:o.label }));
     if(o.kb) b.appendChild(h('span', { 'class':'kb', text:o.kb }));
-    if(o.sub) b.appendChild(h('span', { 'class':'arr', text:'›' }));
+    if(o.sub) b.appendChild(h('span', { 'class':'arr', 'aria-hidden':'true', text:'›' }));
     b.addEventListener('click', function(e){
       e.stopPropagation();
       if(o.sub){ openSub(b, o.sub); return; }
@@ -126,13 +126,22 @@
     ctxEl.style.left = (Math.max(8, x) / z) + 'px'; ctxEl.style.top = (Math.max(8, y) / z) + 'px';
     var f = ctxEl.querySelector('.ctx-i'); if(f) f.focus();
   }
-  function closeCtx(){ closeSub(); ctxEl.hidden = true; }
+  function closeCtx(){ closeSub(); ctxEl.hidden = true; ctxAnchor = null; }
   document.addEventListener('pointerdown', function(e){ if(!ctxEl.hidden && !ctxEl.contains(e.target) && !(subEl && subEl.contains(e.target))) closeCtx(); }, true);
   document.addEventListener('keydown', function(e){
     if(ctxEl.hidden) return;
     var menu = subEl && subEl.contains(document.activeElement) ? subEl : ctxEl;
     var items = Array.prototype.slice.call(menu.querySelectorAll('.ctx-i:not([disabled])')), i = items.indexOf(document.activeElement);
-    if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); if(menu === subEl){ var op = ctxEl.querySelector('.ctx-i.open'); closeSub(); if(op) op.focus(); } else closeCtx(); }
+    if(e.key === 'Escape'){
+      e.preventDefault(); e.stopPropagation();
+      if(menu === subEl){
+        var op = ctxEl.querySelector('.ctx-i.open'); closeSub(); if(op) op.focus();
+      } else {
+        var anchor = ctxAnchor;
+        closeCtx();
+        if(anchor && anchor.isConnected) anchor.focus();
+      }
+    }
     else if(e.key === 'ArrowDown'){ e.preventDefault(); items[(i + 1) % items.length].focus(); }
     else if(e.key === 'ArrowUp'){ e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
     else if(e.key === 'ArrowRight' && document.activeElement && document.activeElement.getAttribute('aria-haspopup')){ e.preventDefault(); document.activeElement.click(); }

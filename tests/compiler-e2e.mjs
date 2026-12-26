@@ -1,3 +1,4 @@
+import { toggleSettings, workspaceAction } from './workspace-ui.mjs';
 // Окно компилятора (вкладки, ошибки, остановка, запуск выделенных) и переключатель «Claude» в шапке.
 // Запуск: npm run build && node tests/compiler-e2e.mjs
 import { chromium } from 'playwright';
@@ -99,12 +100,17 @@ const hb2 = await page.locator('#runp .runp-h b').boundingBox();
 check(Math.abs(hb2.x - (hb.x - 305)) < 3 && Math.abs(hb2.y - (hb.y - 205)) < 3, 'окно перетаскивается за заголовок');
 
 console.log('Переключатель «Claude»');
-const tog = await page.locator('#claudeBtn').boundingBox(), gear = await page.locator('#setBtn').boundingBox();
-check(tog && gear && tog.x + tog.width <= gear.x + 1, 'переключатель стоит в шапке слева от настроек');
+await page.locator('#tsMore').click();
+check(await page.getByRole('menuitem', { name:'Подключения ИИ', exact:true }).isVisible(), 'подключения доступны из меню рабочего пространства');
+await page.keyboard.press('Escape');
+const aiToggle = async () => {
+  const on = (await page.locator('#claudeBtn').getAttribute('aria-checked')) === 'true';
+  await workspaceAction(page, on ? 'Выключить подключение ИИ' : 'Включить подключение ИИ');
+};
 const pickB = async () => { await page.keyboard.press('Escape'); const nb = await page.locator('#nodes .node[data-id="b"]').boundingBox(); await page.mouse.click(nb.x + nb.width / 2, nb.y + 14, { button: 'right' }); await page.waitForTimeout(300); };
 await pickB();
 check(/переключатель ИИ/.test(await page.$eval('#pop .ai-note', (x) => x.textContent)), 'без сервера и claude.ai ИИ нет — подсказка предлагает переключатель «Claude»');
-await page.click('#claudeBtn'); await page.waitForTimeout(200);
+await aiToggle(); await page.waitForTimeout(200);
 check(!(await page.$eval('#claudeP', (x) => x.hidden)), 'без ключа открываются настройки подключения');
 await page.fill('#claudeP input[type=password]', 'bad-key');
 await page.click('#claudeP button:has-text("Проверить")'); await page.waitForTimeout(400);
@@ -123,14 +129,14 @@ check(await page.evaluate(() => sessionStorage.getItem('triosteum.claude.key') =
 // перезагрузка вкладки — переключатель остаётся включённым
 await page.reload(); await page.waitForTimeout(900);
 check(await page.$eval('#claudeBtn', (x) => x.getAttribute('aria-checked')) === 'true', 'после перезагрузки вкладки Claude по-прежнему подключён');
-await page.click('#claudeBtn'); await page.waitForTimeout(200);
+await aiToggle(); await page.waitForTimeout(200);
 await pickB();
 check(await page.$eval('#claudeBtn', (x) => x.getAttribute('aria-checked')) === 'false' && /переключатель ИИ/.test(await page.$eval('#pop .ai-note', (x) => x.textContent)), 'выключение возвращает прежнее состояние ИИ');
 
 console.log('Выбор ИИ: Ollama и свой сервис');
 const askB = async (q) => { await pickB(); await page.fill('#pop .ai-row textarea', q); await page.click('#pop .ai-row button'); await page.waitForTimeout(700); return page.$eval('#pop', (x) => x.textContent); };
 await page.keyboard.press('Escape');
-await page.click('#claudeMore'); await page.waitForTimeout(150);
+await workspaceAction(page, 'Подключения ИИ'); await page.waitForTimeout(150);
 check((await page.$$eval('#claudeP .clp-seg:not(.sub) > button', (b) => b.map((x) => x.textContent))).join('|') === 'Infinitum|Локальный ИИ|ИИ по API', 'три способа: Infinitum, локальный ИИ, ИИ по API');
 check(await page.$$eval('#claudeP .clp-seg.sub button', (b) => b.map((x) => x.textContent).join('|')) === 'Claude|Другой сервис', 'внутри «ИИ по API» — Claude и другой сервис');
 await page.click('#claudeP .clp-seg [data-group="infinitum"]'); await page.waitForTimeout(150);
@@ -159,11 +165,11 @@ check(await page.$eval('#claudeBtn', (x) => x.getAttribute('aria-checked') === '
 check(/ответ от Ollama/.test(await askB('Объясни блок')) && oaiModel === 'qwen2.5-coder:7b', 'помощник блока отвечает через Ollama выбранной моделью');
 check(ollamaCtxSeen >= 8192, 'Ollama получает окно модели по длине запроса (num_ctx ' + ollamaCtxSeen + '), а не обрезает начало');
 // модель, которой нет на компьютере, — Triosteum сам берёт установленную
-await page.keyboard.press('Escape'); await page.click('#claudeMore'); await page.waitForTimeout(150);
+await page.keyboard.press('Escape'); await workspaceAction(page, 'Подключения ИИ'); await page.waitForTimeout(150);
 await page.selectOption('#claudeP select', 'llama3.1:8b'); await page.click('#claudeP button:has-text("Сохранить")'); await page.waitForTimeout(250);
 check(/ответ от Ollama/.test(await askB('Ещё раз')) && oaiModel === 'qwen2.5-coder:7b', 'нет такой модели — берётся установленная, ответ приходит');
 await page.keyboard.press('Escape');
-await page.click('#claudeMore'); await page.waitForTimeout(150);
+await workspaceAction(page, 'Подключения ИИ'); await page.waitForTimeout(150);
 await page.click('#claudeP .clp-seg [data-group="api"]'); await page.waitForTimeout(100); await page.click('#claudeP .clp-seg [data-prov="openai"]'); await page.waitForTimeout(150);
 check(await page.$eval('#claudeBtn', (x) => x.getAttribute('aria-checked')) === 'false', 'новый поставщик без настроек — переключатель честно выключился');
 await page.fill('#claudeP input[aria-label="Название на переключателе"]', 'GigaChat');
@@ -174,12 +180,12 @@ await page.click('#claudeP button:has-text("Сохранить и включит
 check(await page.$eval('#claudeBtn', (x) => x.getAttribute('aria-checked') === 'true' && x.textContent.includes('GigaChat')), 'свой сервис подключён под своим названием');
 check(/ответ своего ИИ/.test(await askB('Найди ошибки')) && oaiAuth === 'Bearer tok-123' && oaiModel === 'GigaChat-Pro', 'запрос идёт на указанный адрес с ключом и моделью');
 await page.keyboard.press('Escape');
-await page.click('#claudeBtn'); await page.waitForTimeout(150);
+await aiToggle(); await page.waitForTimeout(150);
 check(await page.$eval('#claudeBtn', (x) => x.getAttribute('aria-checked')) === 'false', 'выключение работает для любого поставщика');
 
 console.log('Секреты для блоков');
 await page.keyboard.press('Escape');
-await page.click('#setBtn'); await page.waitForTimeout(300);
+await toggleSettings(page); await page.waitForTimeout(300);
 await page.fill('#persBody .sec-add input[type=text]', 'TOKEN'); await page.fill('#persBody .sec-add input[type=password]', 'abc123');
 await page.click('#persBody .sec-add button'); await page.waitForTimeout(200);
 check(await page.evaluate(() => /abc123/.test(sessionStorage.getItem('triosteum.secrets') || '') && !/abc123/.test(localStorage.getItem('triosteum.secrets') || '')), 'секрет сохранён только в этой вкладке');

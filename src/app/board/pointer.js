@@ -46,6 +46,12 @@
       e.preventDefault(); moveDrag(e); drag.sticky = false; carry(false); endDrag(e, false); return;
     }
     if(e.target.closest('.zoom') || e.target.closest('.hint button') || e.target.closest('.runp') || e.target.closest('.mini') || e.target.closest('.ai-fab')) return;
+    if(S.tool === 'pan'){
+      finishSmooth();
+      el.canvas.setPointerCapture(e.pointerId);
+      drag = { mode:'pan', sx:e.clientX, sy:e.clientY, cx:G.cam.x, cy:G.cam.y };
+      return;
+    }
     if(e.target.closest('.cbtn, .xbtn')){ drag = null; return; }
     var noteE = e.target.closest('.note');
     if(noteE && noteE.classList.contains('editing')) return;     // курсор внутри редактируемой заметки
@@ -484,6 +490,8 @@
   window.addEventListener('resize', placePop);
   document.addEventListener('keydown', function(e){
     var mod = e.ctrlKey || e.metaKey, code = e.code || '';
+    // Обычные клавиши в шапке принадлежат её кнопкам и вкладкам, даже когда на доске выбран блок.
+    if(!mod && e.key !== 'Escape' && e.target instanceof Element && e.target.closest('.top, .ts-screen-bar')) return;
     if(typeof OF === 'object' && OF && officeOn() && !cmdOpen() && officeKey(e)) return;
     // ⌘/Ctrl+R — компиляция: на доске вся схема, в редакторе текущий код
     if(mod && !e.altKey && code === 'KeyR'){ e.preventDefault(); if(S.view === 'editor') runCode(); else runBoard(); return; }
@@ -515,7 +523,7 @@
     }
     if(e.key === 'Enter' && S.sel && S.sel.type === 'node'){ openNode(S.sel.id); }
   });
-  function applyCursor(){ el.canvas.style.cursor = S.tool === 'select' ? 'default' : (S.tool === 'text' ? 'text' : 'crosshair'); }
+  function applyCursor(){ el.canvas.style.cursor = S.tool === 'pan' ? 'grab' : S.tool === 'select' ? 'default' : (S.tool === 'text' ? 'text' : 'crosshair'); }
 
   // элементы, которые сейчас тащат: сам блок или заметка и вся выделенная группа
   function dragEls(dg){

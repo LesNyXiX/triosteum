@@ -1,5 +1,6 @@
   /* ---------- персонализация: тема, акцент, сетка, панель инструментов ---------- */
   var THEMES = {
+    indigo:{ name:'Индиго', bg:'#131417', panel:'#1A1B1F', line:'#2A2B31', line2:'#393B44', ink:'#E5E5EC', strong:'#F4F4F7', muted:'#ADAEB9', dim:'#9698A5', dot:'#363740', tip:'#22232A', accent:'#8178F1' },
     burgundy:{ name:'Бордовая', bg:'#12090B', panel:'#1A0D11', line:'#3A1820', line2:'#4A222B', ink:'#F3E6E8', strong:'#FBF1F2', muted:'#C29CA4', dim:'#9C7A82', dot:'#3D1C24', tip:'#2A1218', accent:'#DC2626' },
     graphite:{ name:'Графит', bg:'#0E0F12', panel:'#17191E', line:'#2A2E36', line2:'#3A3F4A', ink:'#E7E9EE', strong:'#F5F6F8', muted:'#A3A9B5', dim:'#868D99', dot:'#2A2E36', tip:'#22252C', accent:'#F97316' },
     midnight:{ name:'Полночь', bg:'#0A0F1C', panel:'#111827', line:'#1F2A44', line2:'#2B3A5C', ink:'#E2E8F0', strong:'#F8FAFC', muted:'#94A3B8', dim:'#7D8BA0', dot:'#1E293B', tip:'#1A2335', accent:'#3B82F6' },
@@ -38,7 +39,7 @@
   }
   function hexRgb(x){ x = x.replace('#', ''); return [parseInt(x.slice(0, 2), 16), parseInt(x.slice(2, 4), 16), parseInt(x.slice(4, 6), 16)]; }
   function mixHex(a, b, t){ var A = hexRgb(a), B = hexRgb(b); return '#' + A.map(function(v, i){ return Math.round(v * (1 - t) + B[i] * t).toString(16).padStart(2, '0'); }).join(''); }
-  var ENV_THEME_DEF = { code:'burgundy', docs:'emerald', wh:'graphite', mes:'graphite', fin:'midnight', hr:'midnight', crm:'burgundy', bi:'midnight', photo:'graphite', vector:'midnight' };
+  var ENV_THEME_DEF = { code:'indigo', docs:'indigo', wh:'graphite', mes:'graphite', fin:'midnight', hr:'midnight', crm:'burgundy', bi:'midnight', photo:'graphite', vector:'midnight' };
   // акцент среды по умолчанию: на темах, чей собственный акцент спорит с цветом среды
   function envAccent(th, theme){
     if(typeof ENV === 'undefined' || !ENV || ENV.id === 'code') return th.accent;
@@ -138,7 +139,7 @@
     b.appendChild(section('Линии связей', eseg));
     var dseg = h('div', { 'class':'seg' });
     [['mini', 'Сворачивать в полоску'], ['on', 'Всегда показывать'], ['auto', 'Прятать, пока не нужен'], ['off', 'Выключить']].forEach(function(o){
-      var on = (UI.envDock || 'mini') === o[0];
+      var on = envDockMode() === o[0];
       dseg.appendChild(h('button', { type:'button', 'class':'btn sm' + (on ? ' on' : ''), 'aria-pressed':on ? 'true' : 'false', text:o[1], on:{ click:function(){ UI.envDock = o[0]; save('triosteum.ui', UI); if(typeof envDockRender === 'function') envDockRender(); renderPers(); } } }));
     });
     b.appendChild(section('Док сред внизу — значки сред, как на Mac. «Сворачивать»: через 3 секунды без наведения превращается в полоску, наведите — развернётся. «Прятать»: выезжает у нижнего края', dseg));

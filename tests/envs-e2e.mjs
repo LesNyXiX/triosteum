@@ -1,3 +1,4 @@
+import { environmentAction } from './workspace-ui.mjs';
 // Отраслевые среды: каждый пример открывается, считается без ошибок и даёт результаты.
 // Запуск: npm run build && node tests/envs-e2e.mjs
 import { chromium } from 'playwright';
@@ -21,7 +22,7 @@ const errors = [];
 page.on('pageerror', (e) => { if (!/sandboxed/.test(e.message)) errors.push(e.message); });
 await page.goto(URL); await page.waitForTimeout(800);
 
-await page.click('#ecoBtn'); await page.waitForTimeout(200);
+await page.click('#envChip'); await page.waitForTimeout(200);
 const cards = await page.$$eval('#ecoGrid .eco-card.go h3', (x) => x.map((h) => h.textContent));
 check(cards.length === 10, 'в экосистеме 10 сред: ' + cards.join(', '));
 check(await page.$$eval('#ecoGrid .eco-card.soon', (x) => x.length) === 0, 'карточек «скоро» не осталось');
@@ -43,11 +44,12 @@ const cases = [
 ];
 for (const [name, demo, lines] of cases) {
   console.log(name + (demo ? ' · ' + demo : ''));
-  if (!(await page.isVisible('#eco'))) { await page.click('#ecoBtn'); await page.waitForTimeout(200); }
+  if (!(await page.isVisible('#eco'))) { await page.click('#envChip'); await page.waitForTimeout(200); }
   const card = page.locator('#ecoGrid .eco-card.go', { hasText: name });
-  await card.locator('button', { hasText: 'Пример' }).click(); await page.waitForTimeout(250);
-  const item = page.locator('#ctx .ctx-i', { hasText: demo || 'пример' }).first();
-  if (demo) await page.locator('#ctx .ctx-i', { hasText: demo }).first().click(); else await page.locator('#ctx .ctx-i').first().click();
+  await card.locator('.ts-env-more').press('Enter');
+  const menu = page.locator('#ctx');
+  if (demo) await menu.getByRole('menuitem').filter({hasText:demo}).first().click();
+  else await menu.getByRole('menuitem').filter({hasNotText:'Новое пространство'}).first().click();
   await page.waitForTimeout(600);
   const n = await page.$$eval('.node', (x) => x.length);
   check(n >= 9, 'пример открыт, блоков: ' + n);
@@ -79,11 +81,11 @@ for (const [name, demo, lines] of cases) {
   if (op) { await op.click({ button: 'right' }); await page.waitForTimeout(250); check(await page.$$eval('#pop .prm-f', (x) => x.length) > 0 || await page.isVisible('#pop'), 'карточка блока открывается'); await page.keyboard.press('Escape'); }
 }
 console.log('Офис и Разработка после отраслевых сред');
-await page.click('#ecoBtn'); await page.waitForTimeout(200);
-await page.locator('#ecoGrid .eco-card.go', { hasText: 'Офис' }).locator('button', { hasText: 'Пример офиса' }).click(); await page.waitForTimeout(700);
+await page.click('#envChip'); await page.waitForTimeout(200);
+await environmentAction(page, 'Офис', 'Пример офиса'); await page.waitForTimeout(700);
 check(await page.isVisible('#office'), 'рабочий стол «Офиса» открылся');
 check((await page.getAttribute('body', 'data-mode')) === 'office', 'режим офиса');
-await page.click('#ecoBtn'); await page.waitForTimeout(200);
+await page.click('#envChip'); await page.waitForTimeout(200);
 await page.locator('#ecoGrid .eco-card.go', { hasText: 'Склад' }).click(); await page.waitForTimeout(500);
 check(!(await page.isVisible('#office')) && (await page.getAttribute('body', 'data-mode')) === 'code', 'в «Складе» рабочего стола офиса нет');
 check(!(await page.isVisible('#otabs')), 'вкладки офиса скрыты');

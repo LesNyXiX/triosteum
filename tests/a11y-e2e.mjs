@@ -1,3 +1,4 @@
+import { boardAction, environmentAction, toggleSettings, workspaceAction } from './workspace-ui.mjs';
 // Доступность: axe-core по главным экранам (серьёзные и критичные нарушения WCAG 2.1 A/AA).
 // Запуск: npm run build && node tests/a11y-e2e.mjs   (VERBOSE=1 — подробности)
 import { chromium } from 'playwright';
@@ -42,15 +43,15 @@ async function audit(name, include) {
 console.log('Экраны');
 await audit('доска разработки');
 await page.click('#bAdd'); await audit('меню добавления', '#addMenu'); await page.keyboard.press('Escape');
-await page.click('#bLib'); await audit('библиотека плагинов', '#lib'); await page.click('#libClose');
-await page.click('#setBtn'); await audit('персонализация', '#pers'); await page.click('#pers button[aria-label="Закрыть"]');
-await page.click('#claudeMore'); await audit('выбор ИИ', '#claudeP'); await page.keyboard.press('Escape'); await page.mouse.click(700, 600);
+await boardAction(page, '#bLib', 'Библиотека плагинов'); await audit('библиотека плагинов', '#lib'); await page.click('#libClose');
+await toggleSettings(page); await audit('персонализация', '#pers'); await page.click('#pers button[aria-label="Закрыть"]');
+await workspaceAction(page, 'Подключения ИИ'); await audit('выбор ИИ', '#claudeP'); await page.keyboard.press('Escape'); await page.mouse.click(700, 600);
 await page.keyboard.press('Control+k'); await audit('поиск и команды', '.cmdk'); await page.keyboard.press('Escape');
-await page.click('#bScheme'); await audit('целостный код схемы', '#schemeW'); await page.keyboard.press('Escape');
+await boardAction(page, '#bScheme', 'Целостный код схемы'); await audit('целостный код схемы', '#schemeW'); await page.keyboard.press('Escape');
 await page.locator('.node').first().dblclick(); await page.waitForTimeout(500); await audit('окно блока'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
 await page.keyboard.press('Control+k'); await page.keyboard.type('тур'); await page.keyboard.press('Enter'); await audit('тур', '.tour'); await page.keyboard.press('Escape');
-await page.click('#ecoBtn'); await audit('экосистема (выбор среды)', '#eco');
-await page.locator('#ecoGrid .eco-card.go', { hasText: 'Офис' }).locator('button', { hasText: 'Пример офиса' }).click(); await page.waitForTimeout(900);
+await page.click('#envChip'); await audit('экосистема (выбор среды)', '#eco');
+await environmentAction(page, 'Офис', 'Пример офиса'); await page.waitForTimeout(900);
 await audit('офис: рабочий стол');
 await audit('док сред', '#envDock');
 await ctx.close();

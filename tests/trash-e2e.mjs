@@ -1,3 +1,4 @@
+import { environmentAction } from './workspace-ui.mjs';
 // Корзина при перетаскивании: доска разработки и рабочий стол Офиса.
 // Запуск: npm run build && node tests/trash-e2e.mjs
 import { chromium } from 'playwright';
@@ -44,8 +45,8 @@ await page.keyboard.press('Control+z'); await page.waitForTimeout(500);
 check(/Блоков: 2/.test(await st()), 'Ctrl+Z возвращает блок');
 
 console.log('Офис');
-await page.click('#ecoBtn'); await page.waitForTimeout(200);
-await page.locator('#ecoGrid .eco-card.go', { hasText: 'Офис' }).locator('button', { hasText: 'Пример офиса' }).click(); await page.waitForTimeout(900);
+await page.click('#envChip'); await page.waitForTimeout(200);
+await environmentAction(page, 'Офис', 'Пример офиса'); await page.waitForTimeout(900);
 const count0 = await page.locator('#desk .fcard').count();
 const card = await page.locator('#desk .fcard').first().boundingBox();
 const desk = await page.locator('#desk').boundingBox();

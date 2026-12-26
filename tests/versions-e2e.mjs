@@ -1,3 +1,4 @@
+import { toggleSettings } from './workspace-ui.mjs';
 import {chromium} from 'playwright';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
@@ -51,7 +52,7 @@ try{
   await page.keyboard.press('Escape');await page.locator('.node[data-id="a"]').dblclick();await page.locator('#code').fill('int run(){ return 17; }');await page.locator('#backBtn').click();
   await page.clock.fastForward(30*60*1000);await open();await page.waitForFunction(()=>document.querySelectorAll('.ver-row').length===3);
   check((await page.locator('.ver-list').innerText()).includes('Автоматическая версия'),'изменённая схема сохраняется каждые 30 минут');
-  await page.keyboard.press('Escape');await page.locator('#setBtn').click();
+  await page.keyboard.press('Escape');await toggleSettings(page);
   await page.locator('.bk-bar button').filter({hasText:'Сделать копию сейчас'}).click();await page.waitForTimeout(400);
   check(await page.locator('.bk-row').count()<=2,'версии схем не попадают в список полных резервных копий');
   await page.locator('#pers button[aria-label="Закрыть"]').click();await open();await page.waitForFunction(()=>document.querySelectorAll('.ver-row').length===3);

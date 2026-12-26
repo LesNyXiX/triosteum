@@ -11,6 +11,7 @@ try {
     if (window.top !== window) return;
     localStorage.setItem('triosteum.profile', JSON.stringify({ name: 'Тест', org: 'Демо' }));
     localStorage.setItem('triosteum.tour', '{"done":true}');
+    localStorage.setItem('triosteum.ui', JSON.stringify({envDock:'mini'}));
   });
   await page.goto(url);
   await page.mouse.move(800, 300);

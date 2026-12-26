@@ -127,9 +127,9 @@ const last = await page.$$eval('#nodes .node', (x) => x[x.length - 1].querySelec
 check(await page.$$eval('#nodes .node', (x) => x.length) === before + 1 && last === 'C++', 'выбран C++ — на доску встал блок C++');
 await page.keyboard.press('Escape');
 // другая среда — свои варианты
-await page.click('#ecoBtn'); await page.waitForTimeout(200);
-await page.locator('#ecoGrid .eco-card.go', { hasText: 'Финансы' }).locator('button', { hasText: 'Пример' }).first().click(); await page.waitForTimeout(250);
-await page.locator('#ctx .ctx-i').first().click(); await page.waitForTimeout(900);
+await page.click('#envChip');
+await page.getByRole('button', {name:'Действия среды «Финансы и бюджет»'}).press('Enter');
+await page.locator('#ctx .ctx-i').filter({hasText:'Платёжный календарь'}).first().click(); await page.waitForTimeout(900);
 await page.click('#bAdd'); await page.waitForTimeout(200);
 await page.locator('#addMenu .am-item[data-add="block"]').hover(); await page.waitForTimeout(250);
 if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/addmenu.png' });
@@ -213,7 +213,7 @@ console.log('Желе мышью на компьютере');
   const nbS = await mp.locator('#nodes .node[data-id="m1"]').boundingBox();
   await mp.mouse.click(nbS.x + nbS.width / 2, nbS.y + 14); await mp.waitForTimeout(300);
   check(await vis('m1') === '11', 'выделенный блок показывает отросток с точкой выхода');
-  await mp.mouse.click(60, 60); await mp.waitForTimeout(300);
+  await mp.locator('#canvas').click({ position: { x: 24, y: 240 } }); await mp.waitForTimeout(300);
   check(await vis('m1') === '00', 'сняли выделение — отросток спрятался');
   await mp.mouse.move(100, 100); await mp.waitForTimeout(200);
   const nb2 = await mp.locator('#nodes .node[data-id="m1"]').boundingBox();
@@ -229,7 +229,7 @@ console.log('Желе мышью на компьютере');
   {
     const edges0 = await mp.locator('#edges .edge-g').count();
     const b2 = await mp.locator('#nodes .node[data-id="m2"]').boundingBox(), b1 = await mp.locator('#nodes .node[data-id="m1"]').boundingBox();
-    await mp.mouse.click(60, 60); await mp.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2); await mp.waitForTimeout(250);
+    await mp.locator('#canvas').click({ position: { x: 24, y: 240 } }); await mp.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2); await mp.waitForTimeout(250);
     const sx = b2.x + b2.width + 10, sy = b2.y + b2.height / 2 + 6;   // середина отростка, на 6 px ниже линии
     check(await mp.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.stem'), [b2.x + b2.width + 2, sy]), 'у отростка широкая полоса захвата — даже у самого блока, мимо линии');
     await mp.mouse.move(sx, sy); await mp.mouse.down();

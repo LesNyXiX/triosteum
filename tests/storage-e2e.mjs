@@ -1,3 +1,4 @@
+import { toggleSettings } from './workspace-ui.mjs';
 // Хранение: копия в IndexedDB, переполнение localStorage, резервные копии, файл копии.
 // Запуск: npm run build && node tests/storage-e2e.mjs
 import { chromium } from 'playwright';
@@ -52,7 +53,7 @@ check(await blocks() === 3, 'после перезагрузки третий б
 await page.evaluate(() => { Object.keys(localStorage).filter((k) => /^junk/.test(k)).forEach((k) => localStorage.removeItem(k)); });
 
 console.log('Резервные копии');
-await page.click('#setBtn'); await page.waitForTimeout(400);
+await toggleSettings(page); await page.waitForTimeout(400);
 const bkBtn = page.locator('.bk-bar button', { hasText: 'Сделать копию сейчас' });
 await bkBtn.scrollIntoViewIfNeeded(); await bkBtn.click(); await page.waitForTimeout(700);
 check(await page.locator('.bk-row').count() >= 1, 'копия появилась в списке');
@@ -67,12 +68,12 @@ check(!JSON.stringify(file).includes('sk-секрет'), 'в файле копи
 await page.click('#pers button[aria-label="Закрыть"]'); await page.waitForTimeout(400);
 await page.locator('.node').last().click({ force: true }); await page.keyboard.press('Delete'); await page.waitForTimeout(400);
 check(await blocks() === 2, 'удалили блок — их 2');
-await page.click('#setBtn'); await page.waitForTimeout(500);
+await toggleSettings(page); await page.waitForTimeout(500);
 const back = page.locator('.bk-row', { hasText: 'Вручную' }).locator('button', { hasText: 'Вернуть' }).first();
 await back.scrollIntoViewIfNeeded(); await back.click(); await page.waitForTimeout(300);
 await page.click('#askYes'); await page.waitForTimeout(2500);
 check(await blocks() === 3, 'вернули копию — снова 3 блока');
-await page.click('#setBtn'); await page.waitForTimeout(700);
+await toggleSettings(page); await page.waitForTimeout(700);
 check(await page.locator('.bk-row', { hasText: 'Перед восстановлением' }).count() >= 1, 'перед возвратом снялась копия «Перед восстановлением»');
 // загрузка из файла: файл с одним пространством
 file.data['triosteum.proj.p1'].nodes = file.data['triosteum.proj.p1'].nodes.slice(0, 1);
@@ -83,11 +84,11 @@ check(await blocks() === 1, 'данные загружены из файла —
 check(await page.evaluate(() => localStorage.getItem('triosteum.claude.key')) === 'sk-секрет-не-копировать', 'ключ ИИ после восстановления остался на месте');
 
 console.log('Перед очисткой');
-await page.click('#setBtn'); await page.waitForTimeout(500);
+await toggleSettings(page); await page.waitForTimeout(500);
 const n0 = await page.locator('.bk-row').count();
 const clr = page.locator('.clr-grid button', { hasText: 'Очистить доску' }); await clr.scrollIntoViewIfNeeded(); await clr.click(); await page.waitForTimeout(300);
 await page.click('#askYes'); await page.waitForTimeout(900);
-await page.click('#pers button[aria-label="Закрыть"]'); await page.waitForTimeout(300); await page.click('#setBtn'); await page.waitForTimeout(700);
+await page.click('#pers button[aria-label="Закрыть"]'); await page.waitForTimeout(300); await toggleSettings(page); await page.waitForTimeout(700);
 check(await page.locator('.bk-row', { hasText: 'Перед очисткой' }).count() >= 1 && await page.locator('.bk-row').count() > n0, 'очистка доски сначала сняла копию');
 
 console.log('Ошибки');
