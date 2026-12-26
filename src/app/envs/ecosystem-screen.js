@@ -200,7 +200,7 @@
     link('Процессы','Две среды','map',function(){ if($('splitBtn').getClientRects().length) $('splitBtn').click(); else toast('Две среды доступны в широком окне'); });
     link('Офис и графика','Шаблоны файлов','lib',function(){ goEnv('docs'); openTpl(); });
     link('Пространство','Файлы','folder',function(){ goEnv('docs'); ofSetTab('desk'); });
-    link('Пространство','История версий','undo',function(){ if(SERVER) verOpen(true); else toast('История версий доступна в облаке'); });
+    link('Пространство','История версий','undo',verOpen);
     link('Пространство','Команда','group',function(){ if(SERVER) openTeam(); else toast('Команда доступна в облаке'); });
     link('Пространство','Карта файлов','map',function(){ tsNavigateOffice('map'); });
     link('Пространство','Журнал действий','file',audOpen);
