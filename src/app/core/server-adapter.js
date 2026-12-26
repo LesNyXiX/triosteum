@@ -35,29 +35,65 @@
         });
     }
     function mark(text){ try{ if(el && el.saved) el.saved.textContent = text; }catch(e){} }
-    function setOffline(v){
-      if(offline === v) return; offline = v;
-      if(v){ mark('нет связи — правки ждут'); if(typeof toast === 'function') toast('Нет связи с сервером. Правки сохранятся, когда связь вернётся'); }
-      else mark('сохранено');
+    // Резерв в пределах вкладки переживает перезагрузку при обрыве связи.
+    var draftPrefix = boot.user && boot.user.id && boot.org && boot.org.id && boot.role !== 'viewer'
+      ? 'ts-draft:' + boot.org.id + ':' + boot.user.id + ':' : null;
+    function draft(id, sp){
+      if(!draftPrefix) return;
+      try{
+        if(sp) sessionStorage.setItem(draftPrefix + id, JSON.stringify({ content:sp.content, name:sp.name, env:sp.env, rev:sp.rev }));
+        else sessionStorage.removeItem(draftPrefix + id);
+      }catch(e){ if(sp && typeof toast === 'function') toast('Черновик не помещается в браузере. Не перезагружайте страницу'); }
+    }
+    function recover(){
+      if(!draftPrefix) return;
+      try{
+        Object.keys(sessionStorage).filter(function(k){ return k.startsWith(draftPrefix); }).forEach(function(k){
+          var id = k.slice(draftPrefix.length), d = JSON.parse(sessionStorage.getItem(k)), sp = spaces[id];
+          if(!d || typeof d.content !== 'string') return;
+          JSON.parse(d.content);
+          if(sp && sp.content === d.content){ draft(id, null); return; }
+          if((!sp && d.rev) || (sp && sp.rev !== d.rev)){
+            var original = id;
+            id = 'p' + Date.now().toString(36) + Math.floor(Math.random()*1e6).toString(36);
+            d.name += ' — восстановлено';
+          }
+          if(!spaces[id]){
+            spaces[id] = { id:id, name:d.name, env:d.env, rev:0, base:'{}' };
+            order.push(id);
+          }
+          spaces[id].content = d.content;
+          if(original){ draft(id, spaces[id]); if(sessionStorage.getItem(draftPrefix + id)) draft(original, null); }
+          queue(PJ + id, saveSpace(id));
+        });
+      }catch(e){ console.warn('Не удалось восстановить черновик вкладки'); }
+    }
+    var errors = new Set();
+    function status(){
+      var waiting = Object.keys(pending).length || Object.keys(inflight).length || (typeof saveGraphTimer !== 'undefined' && saveGraphTimer) || (typeof saveCodeTimer !== 'undefined' && saveCodeTimer);
+      errors.forEach(function(k){ if(!pending[k] && !inflight[k]) errors.delete(k); });
+      offline = errors.size > 0;
+      mark(offline ? 'не сохранено — повторяем' : waiting ? 'сохраняется…' : 'сохранено');
     }
     // очередь записи: по одному запросу на ключ, последнее значение побеждает
     function queue(key, run, delay){
-      pending[key] = run; clearTimeout(timers[key]);
+      pending[key] = run; status(); clearTimeout(timers[key]);
       timers[key] = setTimeout(function(){ flush(key); }, delay == null ? 800 : delay);
     }
     function flush(key, keepalive){
       var run = pending[key]; if(!run) return Promise.resolve();
       if(inflight[key]) return inflight[key].then(function(){ return flush(key, keepalive); });
       delete pending[key]; clearTimeout(timers[key]);
-      mark('сохраняется…');
-      var p = run(keepalive).then(function(){ setOffline(false); if(!Object.keys(pending).length) mark('сохранено'); }, function(err){
+      var p = run(keepalive).then(function(){ errors.delete(key); }, function(err){
         if(err && err.message === 'auth') return;
+        if(key.indexOf(PJ) === 0 && !spaces[key.slice(PJ.length)]) return;
         if(!pending[key]) pending[key] = run;       // не получилось — повторим позже
-        setOffline(true); clearTimeout(timers[key]);
+        if(!offline && typeof toast === 'function') toast('Сервер не подтвердил запись. Не закрывайте вкладку до сохранения');
+        errors.add(key); clearTimeout(timers[key]);
         timers[key] = setTimeout(function(){ flush(key); }, 5000);
       });
-      inflight[key] = p.then(function(){ delete inflight[key]; });
-      return p;
+      inflight[key] = p.then(function(){ delete inflight[key]; status(); });
+      status(); return inflight[key];
     }
     function flushAll(keepalive){ return Promise.all(Object.keys(pending).map(function(k){ return flush(k, keepalive); })); }
 
@@ -67,7 +103,9 @@
         var sp = spaces[id]; if(!sp) return Promise.resolve();
         var sent = sp.content, sentBase = sp.base;          // основа именно этой правки — для слияния при конфликте
         return req('PUT', '/spaces/' + encodeURIComponent(id), { name:sp.name, env:sp.env || 'code', content:JSON.parse(sent), base_rev:sp.rev || 0 }, keepalive).then(function(r){
-          if(r.status === 200 || r.status === 201){ sp.rev = r.data.rev; sp.updated_at = r.data.updated_at; sp.base = sent; return; }
+          // Ответ не относится к пространству, если его удалили или заменили, пока шла запись.
+          if(spaces[id] !== sp) return;
+          if(r.status === 200 || r.status === 201){ sp.rev = r.data.rev; sp.updated_at = r.data.updated_at; sp.base = sent; if(sp.content === sent) draft(id, null); else draft(id, sp); return; }
           if(r.status === 409) return conflict(id, sent, r.data, sentBase);
           throw new Error('HTTP ' + r.status);
         });
@@ -82,7 +120,7 @@
         var merged = merge3(JSON.parse(mineBase || sp.base || '{}'), JSON.parse(mine), theirs.content);
         if(sp.content !== mine) merged = merge3(JSON.parse(mine), JSON.parse(sp.content), merged);   // правки, сделанные пока запрос был в пути
         sp.rev = theirs.rev; sp.updated_at = theirs.updated_at; sp.base = JSON.stringify(theirs.content);
-        sp.content = JSON.stringify(merged);
+        sp.content = JSON.stringify(merged); draft(id, sp);
         queue(PJ + id, saveSpace(id), 0);
       }catch(e){ merged = null; }
       if(merged){
@@ -132,7 +170,16 @@
     });
     window.addEventListener('online', function(){ flushAll(); });
 
+    function localSpaces(){
+      var list = JSON.parse(idbAdapter.get(LIST) || 'null');
+      return ((list && list.list) || []).map(function(m){
+        var c = JSON.parse(idbAdapter.get(PJ + m.id) || 'null');
+        if(!c) throw new Error('Нет содержимого пространства ' + m.name);
+        return { id:m.id, name:m.name, env:m.env || 'code', content:c };
+      });
+    }
     var adapter = {
+      status:status,
       name:'server',
       user:boot.user || null, org:boot.org || null, role:boot.role || 'editor',
       admin:!!(boot.user && boot.user.is_admin), instance:boot.instance || null,
@@ -149,7 +196,7 @@
           var id = k.slice(PJ.length), sp = spaces[id];
           if(!sp){ sp = spaces[id] = { id:id, name:'Пространство', env:'code', rev:0, content:'{}' }; order.push(id); }
           if(sp.content === text) return true;
-          sp.content = text; queue(k, saveSpace(id)); return true;
+          sp.content = text; draft(id, sp); queue(k, saveSpace(id)); return true;
         }
         if(k.indexOf(P) === 0){
           var name = k.slice(P.length);
@@ -164,7 +211,7 @@
         if(k.indexOf(PJ) !== 0) return;
         var id = k.slice(PJ.length); if(!spaces[id]) return;
         var known = spaces[id].rev > 0;
-        delete spaces[id]; order = order.filter(function(x){ return x !== id; });
+        draft(id, null); delete spaces[id]; order = order.filter(function(x){ return x !== id; });
         delete pending[k]; clearTimeout(timers[k]);
         if(known) queue('del:' + id, function(ka){ return req('DELETE', '/spaces/' + encodeURIComponent(id), undefined, ka).then(function(r){ if(r.status >= 400 && r.status !== 404) throw new Error('HTTP ' + r.status); }); }, 0);
       },
@@ -180,18 +227,26 @@
       api:function(method, path, body){ return req(method, path, body); },
       // id и номер правки пространства на сервере
       rev:function(id){ return spaces[id] ? spaces[id].rev : 0; },
-      logout:function(){ return flushAll().then(function(){ return req('POST', '/auth/logout', {}); }).then(function(){ location.href = (boot.api || '') + '/login'; }, function(){ location.href = (boot.api || '') + '/login'; }); },
+      logout:async function(){
+        if(typeof flushSave === 'function') flushSave();
+        if(typeof saveCodeTimer !== 'undefined' && saveCodeTimer){ clearTimeout(saveCodeTimer); saveCodeTimer = null; save('triosteum.codes', S.codes); }
+        await Promise.all(Object.values(inflight));
+        await flushAll();
+        if(Object.keys(pending).length || Object.keys(inflight).length){
+          toast('Остались несохранённые изменения. Повторите выход после сохранения'); return;
+        }
+        try{
+          var r = await req('POST', '/auth/logout', {});
+          if(r.status >= 400) throw new Error();
+          location.href = (boot.api || '') + '/login';
+        }catch(e){ toast('Не удалось выйти. Проверьте соединение'); }
+      },
       // перенос пространств и настроек из этого браузера в облако
-      importLocal:function(){
-        var body = { spaces:[], prefs:{} }, list = null;
-        try{ list = JSON.parse(localStorage.getItem(LIST) || 'null'); }catch(e){}
-        (list && list.list || []).forEach(function(m){
-          var c = null; try{ c = JSON.parse(localStorage.getItem(PJ + m.id) || 'null'); }catch(e){}
-          if(c) body.spaces.push({ id:m.id, name:m.name, env:m.env || 'code', content:c });
-        });
-        localAdapter.keys(P).forEach(function(k){
-          if(k === LIST || k.indexOf(PJ) === 0 || k === P + 'graph') return;
-          try{ body.prefs[k.slice(P.length)] = JSON.parse(localStorage.getItem(k)); }catch(e){}
+      importLocal:async function(){
+        var body = { spaces:localSpaces(), prefs:{} };
+        ['ui','theme','my','codes'].forEach(function(name){
+          var raw = idbAdapter.get(P + name);
+          if(raw != null) body.prefs[name] = JSON.parse(raw);
         });
         return req('POST', '/import', body).then(function(r){ if(r.status >= 400) throw new Error('HTTP ' + r.status); return r.data; });
       },
@@ -205,16 +260,17 @@
         sp.rev = rev; sp.base = JSON.stringify(theirsObj);
         var strip = function(o){ var c = JSON.parse(JSON.stringify(o)); delete c.cam; if(c.files){ delete c.files.open; delete c.files.active; } return JSON.stringify(c); };
         sp.content = JSON.stringify(merged);
-        if(strip(merged) === strip(theirsObj)){ delete pending[PJ + id]; clearTimeout(timers[PJ + id]); }   // своих правок нет
-        else queue(PJ + id, saveSpace(id), 300);                                                           // свои правки — дослать поверх
+        if(strip(merged) === strip(theirsObj)){ delete pending[PJ + id]; clearTimeout(timers[PJ + id]); draft(id, null); status(); }   // своих правок нет
+        else { draft(id, sp); queue(PJ + id, saveSpace(id), 300); }                                                           // свои правки — дослать поверх
         return merged;
       },
       baseOf:function(id){ var sp = spaces[id]; return sp ? JSON.parse(sp.base || '{}') : null; },
       sid:null, onMerged:null,
       localCount:function(){
-        try{ var l = JSON.parse(localStorage.getItem(LIST) || 'null'); return l && l.list ? l.list.filter(function(m){ var c = localStorage.getItem(PJ + m.id); return c && c.length > 60; }).length : 0; }catch(e){ return 0; }
+        try{ var list = JSON.parse(idbAdapter.get(LIST) || 'null'); return list && list.list ? list.list.length : 0; }catch(e){ return 0; }
       }
     };
+    if(!PANE) recover();
     return adapter;
   }
   var LIVE_TAG = window.TRIOSTEUM_BOOT && window.TRIOSTEUM_BOOT.user ? '_' + Math.random().toString(36).slice(2, 5) : '';

@@ -8,13 +8,18 @@
   function P(id, lang, name, desc, code){ return { id:id, lang:lang, name:name, desc:desc, code:typeof code === 'string' ? code : JSON.stringify(code) }; }
 
   /* ---------- склад и логистика ---------- */
+  function industryNumber(row, field, index, min){
+    var value = num(lookup(row, field));
+    if(!Number.isFinite(value) || value < min) throw new Error('Строка ' + (index + 2) + ' · «' + field + '» — требуется ' + (min ? 'положительное' : 'неотрицательное') + ' число');
+    return value;
+  }
   var WH_OPS = [
     opKind('reorder', 'Точка заказа', 'Сколько и что заказать: точка заказа, страховой запас, дни запаса',
       { stock:'Остаток', usage:'Расход в день', lead:'Срок поставки, дн.', safety:3, cover:14 },
       [['stock', 'Остаток (поле)', 'f'], ['usage', 'Средний расход в день (поле)', 'f'], ['lead', 'Срок поставки, дней (поле)', 'f'], ['safety', 'Страховой запас, дней', 'n'], ['cover', 'Заказывать на, дней', 'n']],
       function(rows, p, ctx){
-        var k = 0, out = rows.map(function(r){
-          var o = cpRow(r), st = nv(r, p.stock), u = nv(r, p.usage), ld = nv(r, p.lead) || 7, sf = +p.safety || 0, cv = +p.cover || 14;
+        var k = 0, out = rows.map(function(r, i){
+          var o = cpRow(r), st = industryNumber(r, p.stock, i, 0), u = industryNumber(r, p.usage, i, 0), ld = industryNumber(r, p.lead, i, 0), sf = +p.safety || 0, cv = +p.cover || 14;
           var rop = u * (ld + sf), status = st <= u * ld ? 'Срочно' : (st <= rop ? 'Заказать' : 'Норма');
           o['Точка заказа'] = r2(rop, 0); o['Запас, дн.'] = u ? r2(st / u, 1) : '∞';
           o['К заказу'] = status === 'Норма' ? 0 : Math.ceil(Math.max(0, u * (ld + sf + cv) - st)); o['Статус'] = status;
@@ -29,11 +34,11 @@
         var hasStock = function(set){ return set.length && lookup(set[0], p.stock) !== undefined && lookup(set[0], p.qty) === undefined; };
         var stockSet = ctx.ins.filter(hasStock)[0];
         if(!stockSet){ ctx.log('нужна таблица остатков с полем «' + p.stock + '» — соедините её с этим блоком', 'warn'); ctx.info = 'Нет остатков'; return rows; }
-        var left = {}; stockSet.forEach(function(r){ left[sv(r, p.item)] = (left[sv(r, p.item)] || 0) + nv(r, p.stock); });
+        var left = Object.create(null); stockSet.forEach(function(r, i){ left[sv(r, p.item)] = (left[sv(r, p.item)] || 0) + industryNumber(r, p.stock, i, 0); });
         var orders = [].concat.apply([], ctx.ins.filter(function(s){ return s !== stockSet; }));
         orders = orders.map(function(r, i){ return { r:r, i:i, d:ruDate(sv(r, p.date)) }; }).sort(function(a, b){ return (a.d || 0) - (b.d || 0) || a.i - b.i; });
         var full = 0, out = orders.map(function(x){
-          var o = cpRow(x.r), it = sv(x.r, p.item), need = nv(x.r, p.qty), have = left[it] || 0, give = Math.min(need, have);
+          var o = cpRow(x.r), it = sv(x.r, p.item), need = industryNumber(x.r, p.qty, x.i, Number.MIN_VALUE), have = left[it] || 0, give = Math.min(need, have);
           left[it] = have - give; o['Зарезервировано'] = give; o['Не хватает'] = need - give;
           o['Статус'] = give >= need ? 'Собран' : (give > 0 ? 'Частично' : 'Нет в наличии'); if(give >= need) full++; return o;
         });
@@ -106,8 +111,8 @@
       { line:'Линия', qty:'Количество', rate:'Норма, шт/ч', hours:8 },
       [['line', 'Линия (поле)', 'f'], ['qty', 'Количество (поле)', 'f'], ['rate', 'Норма, шт/ч (поле)', 'f'], ['hours', 'Часов в смене', 'n']],
       function(rows, p, ctx){
-        var H = +p.hours || 8, cum = {}, out = rows.map(function(r){
-          var o = cpRow(r), ln = sv(r, p.line) || 'Линия', need = nv(r, p.rate) ? nv(r, p.qty) / nv(r, p.rate) : 0, st = cum[ln] || 0;
+        var H = industryNumber(p, 'hours', 0, Number.MIN_VALUE), cum = Object.create(null), out = rows.map(function(r, i){
+          var o = cpRow(r), ln = sv(r, p.line) || 'Линия', need = industryNumber(r, p.qty, i, Number.MIN_VALUE) / industryNumber(r, p.rate, i, Number.MIN_VALUE), st = cum[ln] || 0;
           cum[ln] = st + need; o['Часов'] = r2(need, 1);
           o['Смены'] = Math.floor(st / H) + 1 === Math.max(1, Math.ceil((st + need) / H)) ? String(Math.floor(st / H) + 1) : (Math.floor(st / H) + 1) + '–' + Math.ceil((st + need) / H);
           return o;
@@ -127,8 +132,27 @@
       { out:'Выпуск, шт', bad:'Брак, шт', limit:2 },
       [['out', 'Выпуск (поле)', 'f'], ['bad', 'Брак (поле)', 'f'], ['limit', 'Допустимый брак, %', 'n']],
       function(rows, p, ctx){
-        var k = 0, out = rows.map(function(r){ var o = cpRow(r), x = pct(nv(r, p.bad), nv(r, p.out), 2); o['Брак, %'] = x; o['Качество'] = x > (+p.limit || 0) ? 'Превышение' : 'В норме'; if(x > (+p.limit || 0)) k++; return o; });
-        ctx.info = 'Превышение допуска: ' + k + ' из ' + out.length; return out;
+        var k = 0, errors = [], limit = num(p.limit);
+        if(!Number.isFinite(limit) || limit < 0 || limit > 100 || Math.abs(limit * 100 - Math.round(limit * 100)) > 1e-8) throw new Error('Допуск — от 0 до 100%, до двух знаков после запятой');
+        var out = rows.map(function(r, i){
+          var o = cpRow(r), total = num(lookup(r, p.out)), bad = num(lookup(r, p.bad));
+          if(!Number.isSafeInteger(total) || total < 1 || total > 10000000 || !Number.isSafeInteger(bad) || bad < 0 || bad > total){
+            o['Качество'] = 'Ошибка данных'; o['Брак, %'] = null;
+            errors.push({ 'Строка':i + 2, 'Причина':'Выпуск от 1 до 10 000 000, брак от 0 до выпуска. Только целые числа', 'Выпуск':lookup(r,p.out), 'Брак':lookup(r,p.bad) });
+            return o;
+          }
+          var over = bad * 10000 > Math.round(limit * 100) * total;
+          o['Брак, %'] = pct(bad, total, 2) === limit && over ? pct(bad, total, 8) : pct(bad, total, 2);
+          o['Качество'] = over ? 'Превышение' : 'В норме';
+          if(over) k++; return o;
+        });
+        if(errors.length){
+          ctx.table('Исправьте данные · ' + ctx.name, errors);
+          errors.forEach(function(e){ ctx.log('Строка ' + e['Строка'] + ' — ' + e['Причина'], 'warn'); });
+          ctx.invalid = errors.length;
+        }
+        ctx.info = 'Превышение допуска: ' + k + ' из ' + out.length + (errors.length ? ' · ошибок ввода: ' + errors.length : '');
+        return out.filter(function(r){ return r['Качество'] !== 'Ошибка данных'; });
       }, function(p){ return 'допуск ' + (p.limit || 0) + '%'; })
   ];
   var MES_LIB = [

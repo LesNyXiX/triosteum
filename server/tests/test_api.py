@@ -245,13 +245,14 @@ def test_import(client):
     put(client, "p1", {"server": True}, 0)
     r = client.post("/api/import", json={"spaces": [{"id": "p1", "name": "Из браузера", "content": {"local": True}},
                                                      {"id": "loc2", "name": "Второе", "env": "docs", "content": {}}],
-                                         "prefs": {"my": [1, 2], "bad name": 1}})
+                                         "prefs": {"my": [1, 2], "bad name": 1, "secrets": {"demo": "test"}, "ai.key.openai": "test"}})
     assert r.json() == {"spaces": 2}
     names = {s["name"]: s for s in boot(client)["spaces"]}
     assert names["Цех"]["content"] == {"server": True}                 # существующее не затёрто
     assert names["Из браузера"]["id"] != "p1" and names["Из браузера"]["content"] == {"local": True}
     assert names["Второе"]["env"] == "docs"
     assert boot(client)["prefs"]["my"] == [1, 2]
+    assert not {"secrets", "ai.key.openai"} & boot(client)["prefs"].keys()
 
 
 def test_audit_log(client, admin):

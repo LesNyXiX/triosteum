@@ -12,7 +12,7 @@
   ofLoad();
   // первый вход в облако: в этом браузере остались пространства — предложим перенести
   if(SERVER && !PANE && SERVER.localCount() && !Repo.pref('imported', false)){
-    setTimeout(function(){ toastAct('В этом браузере есть пространства (' + SERVER.localCount() + '). Перенести их в облако?', 'Перенести', function(){ Repo.setPref('imported', true); importLocal(); }); }, 1200);
+    setTimeout(function(){ toastAct('В этом браузере есть пространства (' + SERVER.localCount() + '). Перенести их в облако?', 'Перенести', function(){ importLocal(); }); }, 1200);
   }
   // первый вход без сервера — экран «Добро пожаловать»
   if(!SERVER && !PANE && !localProfile()) showWelcome(false);

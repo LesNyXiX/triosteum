@@ -276,6 +276,7 @@
     var n = SERVER.localCount();
     toast('Переносим пространства: ' + n + '…');
     SERVER.importLocal().then(function(r){
+      Repo.setPref('imported', true); SERVER.flush();
       toast('Перенесено пространств: ' + (r && r.spaces != null ? r.spaces : n) + '. Обновляем страницу…');
       setTimeout(function(){ location.reload(); }, 900);
     }, function(){ toast('Не удалось перенести — проверьте связь и попробуйте ещё раз'); });
