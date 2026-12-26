@@ -41,9 +41,9 @@ try {
   await page.reload();await page.locator('.node').first().waitFor();await cmd('Журнал действий');
   check(await page.locator('.aud-row').count()===4,'журнал сохраняется после перезагрузки');
   await page.keyboard.press('Escape');
-  await page.locator('#projBtn').click();await page.getByText('Другое',{exact:true}).click();await cmd('Журнал действий');
+  await page.locator('#projBtn').click();await page.locator('#ctx').getByRole('menuitem',{name:'Другое',exact:true}).click();await cmd('Журнал действий');
   check(await page.locator('.aud-row').count()===0,'у другого пространства свой журнал');
-  await page.keyboard.press('Escape');await page.locator('#projBtn').click();await page.getByText('Аудит',{exact:true}).click();await cmd('Журнал действий');
+  await page.keyboard.press('Escape');await page.locator('#projBtn').click();await page.locator('#ctx').getByRole('menuitem',{name:'Аудит',exact:true}).click();await cmd('Журнал действий');
   await page.getByRole('button',{name:'Очистить журнал',exact:true}).click();
   check((await records()).length===4,'до подтверждения записи не удаляются');
   await page.getByRole('button',{name:'Очистить',exact:true}).click();await page.waitForTimeout(250);
