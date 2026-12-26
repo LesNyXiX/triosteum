@@ -83,9 +83,17 @@
     this.setAttribute('aria-expanded', String(document.body.classList.toggle('ts-nav-open')));
     if(document.body.classList.contains('ts-nav-open')) $('tsSidebar').querySelector('button').focus();
   });
+  function tsOpenBlockLibrary(){
+    closeEco();
+    if(officeOn()) ofSetTab('auto');
+    $('bLib').click();
+  }
   $('tsSidebar').addEventListener('click', function(e){
     var b = e.target.closest('[data-action]');
-    if(b){ tsCloseNav(); if(b.dataset.action === 'bLib') closeEco(); $(b.dataset.action).click(); }
+    if(!b) return;
+    tsCloseNav();
+    if(b.dataset.action === 'bLib') tsOpenBlockLibrary();
+    else $(b.dataset.action).click();
   });
   function tsNavigateOffice(tab){
     goEnv('docs'); ofSetTab(tab);
@@ -107,7 +115,7 @@
       { label:CL.on ? 'Выключить подключение ИИ' : 'Включить подключение ИИ', icon:'plug', act:function(){ $('claudeBtn').click(); } },
       SERVER && SERVER.admin ? { label:'Администрирование', icon:'pers', act:function(){ $('admBtn').click(); } } : null,
       { label:'Инструменты доски', icon:'lib', sub:[
-        { label:ENV.word.lib, icon:'lib', act:function(){ if(officeOn()) ofSetTab('auto'); $('bLib').click(); } },
+        { label:ENV.word.lib, icon:'lib', act:tsOpenBlockLibrary },
         { label:ENV.word.scheme, icon:'file', act:function(){ $('bScheme').click(); } },
         { label:ENV.word.create, icon:'plus', act:openCreate },
         { label:'Конструктор схемы', icon:'layout', act:function(){ $('bBuild').click(); } },
@@ -188,7 +196,7 @@
     }
     link('Процессы','Доска процессов','layout',function(){ if(isOffice()) ofSetTab('auto'); else backToCanvas(); });
     link('Процессы','История запусков','undo',function(){ cmpOpen(); cmpTabs('hist'); });
-    link('Процессы','Библиотека блоков','lib',function(){ if(isOffice()) ofSetTab('auto'); $('bLib').click(); });
+    link('Процессы','Библиотека блоков','lib',tsOpenBlockLibrary);
     link('Процессы','Две среды','map',function(){ if($('splitBtn').getClientRects().length) $('splitBtn').click(); else toast('Две среды доступны в широком окне'); });
     link('Офис и графика','Шаблоны файлов','lib',function(){ goEnv('docs'); openTpl(); });
     link('Пространство','Файлы','folder',function(){ goEnv('docs'); ofSetTab('desk'); });

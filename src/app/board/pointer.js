@@ -490,15 +490,16 @@
   window.addEventListener('resize', placePop);
   document.addEventListener('keydown', function(e){
     var mod = e.ctrlKey || e.metaKey, code = e.code || '';
-    // Обычные клавиши в шапке принадлежат её кнопкам и вкладкам, даже когда на доске выбран блок.
-    if(!mod && e.key !== 'Escape' && e.target instanceof Element && e.target.closest('.top, .ts-screen-bar')) return;
+    var inSidebar = e.target instanceof Element && e.target.closest('#tsSidebar');
+    // Обычные клавиши навигации принадлежат кнопкам, даже когда на доске выбран блок.
+    if(!mod && e.key !== 'Escape' && e.target instanceof Element && (inSidebar || e.target.closest('.top, .ts-screen-bar'))) return;
     if(typeof OF === 'object' && OF && officeOn() && !cmdOpen() && officeKey(e)) return;
     // ⌘/Ctrl+R — компиляция: на доске вся схема, в редакторе текущий код
     if(mod && !e.altKey && code === 'KeyR'){ e.preventDefault(); if(S.view === 'editor') runCode(); else runBoard(); return; }
     if(mod && !e.altKey && code === 'KeyK'){ e.preventDefault(); cmdOpen() ? closeCmd() : openCmd(); return; }
     if(mod && !e.altKey && code === 'KeyS'){ e.preventDefault(); exportFile(); return; }
     if(mod && !e.altKey && code === 'KeyO'){ e.preventDefault(); fileIn.click(); return; }
-    if(cmdOpen()) return;
+    if(cmdOpen() || inSidebar) return;
     if(officeOn()) return;
     if(S.view !== 'canvas' || !el.modal.hidden) return;
     var t = e.target;

@@ -61,6 +61,23 @@ async function visit(url, version, width, narrow) {
   }
   await screenshot(page, 'board');
   if (changed) {
+    const node = page.locator('#canvas .node').first();
+    await node.click();
+    assert.ok(await node.evaluate(el => el.classList.contains('sel')), 'на доске выделен блок');
+    const before = await node.getAttribute('style');
+    if (narrow) await page.locator('#tsNavToggle').click();
+    await page.locator('#tsCatalog').focus();
+    await page.keyboard.press('ArrowRight');
+    const after = await node.getAttribute('style');
+    await page.keyboard.press('Delete');
+    const count = await page.locator('#canvas .node').count();
+    await page.keyboard.press('Enter');
+    const editorOpen = await page.locator('#editor').isVisible();
+    await page.locator('#eco').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#eco').waitFor({state:'hidden'});
+    assert.deepEqual([after,count,editorOpen],[before,3,false],
+      width + ' px: стрелка, Delete и Enter в сайдбаре не должны изменить доску или открыть редактор');
     await page.locator('#envChip').press('Enter');
     await page.locator('#eco .eco-open:focus').waitFor();
     await page.keyboard.press('Escape');
@@ -113,6 +130,19 @@ async function visit(url, version, width, narrow) {
   await screenshot(page, 'document');
   if (changed) {
     await insideViewport(page, ['#envChip', '#projBtn', '#topRun', '#ofAiBtn', '.otab.on']);
+    if (narrow) await page.locator('#tsNavToggle').click();
+    const text = 'Проверка немедленного сохранения '+width;
+    await page.evaluate(text => {
+      const paper = window.document.querySelector('#dePaper');
+      paper.textContent = text;
+      paper.dispatchEvent(new Event('input',{bubbles:true}));
+      window.document.querySelector('#tsSidebar [data-action="bLib"]').click();
+    },text);
+    await page.locator('#lib').waitFor({timeout:3000});
+    await page.locator('#libClose').click();
+    await page.locator('#otabs .otab[data-tab]:not(.fixed)').filter({hasText:'Договор поставки'}).first().click();
+    assert.equal(await page.locator('#dePaper').innerText(),text,'клик в сайдбаре до таймера сохраняет последние правки');
+
     await page.keyboard.press('Control+r');
     assert.equal(await page.locator('#topRun').textContent(), 'Вернуться к правке');
     await page.locator('#otabs [data-tab="auto"]').press('Enter');
