@@ -5,7 +5,7 @@
     $('amBlockD').textContent = (isDocs() ? 'Тип «' + langById(S.lang).name + '». ' : 'Плагин с кодом на ' + shortName(langById(S.lang)) + '. ') + 'Нажмите на доску, чтобы поставить';
     Array.prototype.forEach.call(addMenu.querySelectorAll('.am-item'), function(b){ b.classList.toggle('on', b.dataset.add === S.tool); });
     addMenu.hidden = false;
-    if(anchor && anchor !== bAdd){          // кнопка в центре пустой доски: меню под ней
+    if(anchor && anchor !== bAdd){          // меню под кнопкой в шапке или на пустой доске
       var ar = anchor.getBoundingClientRect(), mw = addMenu.offsetWidth;
       addMenu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, ar.left + ar.width / 2 - mw / 2)) + 'px';
       addMenu.style.top = Math.max(8 + 24, Math.min(ar.bottom + 10 + 24, window.innerHeight - addMenu.offsetHeight - 8 + 24)) + 'px';
@@ -15,7 +15,8 @@
       var r = bAdd.getBoundingClientRect();
       placeBeside(addMenu, r, bAdd);
     }
-    bAdd.setAttribute('aria-expanded', 'true'); hideTip();
+    if(!addMenu._anchor) bAdd.setAttribute('aria-expanded', 'true');
+    hideTip();
     var first = addMenu.querySelector('.am-item'); if(first) first.focus();
   }
   function closeAddMenu(){ addMenu.hidden = true; bAdd.setAttribute('aria-expanded', 'false'); if(addMenu._anchor){ addMenu._anchor.setAttribute('aria-expanded', 'false'); addMenu._anchor = null; } }
@@ -31,7 +32,10 @@
     // список языков открыт и под мышью — стрелки листают его
     if(amSub && /^(ArrowDown|ArrowUp|Home|End)$/.test(e.key) && amSub.matches(':hover')){ e.preventDefault(); amSubFocus(e.key === 'ArrowUp' || e.key === 'End' ? -1 : 1, e.key === 'Home' || e.key === 'End'); return; }
     var items = Array.prototype.slice.call(addMenu.querySelectorAll('.am-item')), i = items.indexOf(document.activeElement);
-    if(e.key === 'Escape'){ closeAddMenu(); bAdd.focus(); }
+    if(e.key === 'Escape'){
+      var anchor = addMenu._anchor || bAdd;
+      closeAddMenu(); anchor.focus();
+    }
     if(e.key === 'ArrowDown'){ e.preventDefault(); items[(i + 1) % items.length].focus(); }
     if(e.key === 'ArrowUp'){ e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
   });
