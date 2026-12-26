@@ -34,5 +34,13 @@ try {
   await near(1150,420,true);
   await page.mouse.up();
   await near(1150,420,false);
+  // Проверяем каждое обновление до следующего кадра, чтобы заметить отставание.
+  const positions = [[950,600], [1120,440], [780,510]];
+  const offsets = await page.evaluate(points => points.map(([x,y]) => {
+    document.dispatchEvent(new PointerEvent('pointermove', {pointerType:'mouse',clientX:x,clientY:y}));
+    const b = document.getElementById('glow').getBoundingClientRect();
+    return Math.hypot(b.x+b.width/2-x,b.y+b.height/2-y);
+  }), positions);
+  assert.ok(offsets.every(offset => offset < 1), 'центр обновляется сразу при каждом движении: ' + offsets.join(', '));
   console.log('✓ центр свечения совпадает с курсором до нажатия, во время перетаскивания и после отпускания');
 } finally { await browser.close(); }
