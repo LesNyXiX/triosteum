@@ -90,6 +90,7 @@ await page.locator('#pers button', { hasText: 'Выключить' }).first().cl
 check(!(await page.isVisible('#envDock')), '«Выключить»: дока нет');
 await page.locator('#pers button', { hasText: 'Показывать' }).first().click(); await page.waitForTimeout(300);
 check(await page.isVisible('#envDock'), '«Показывать»: док снова на месте');
+await page.locator('#persClose').click();
 
 console.log('Меню среды (правый щелчок)');
 const officeI = () => page.locator('#envDock .ed-i', { hasText: 'Офис' });
@@ -142,7 +143,7 @@ check(await dop() === '1', 'навели на полоску — док выех
 check(await page.locator('.ie-hint.hk .hk-r').count() >= 3, 'подсказка редактора — таблицей «клавиша — действие»');
 await page.locator('.otab', { hasText: 'Рабочий стол' }).first().click().catch(() => {}); await page.waitForTimeout(500);
 await page.locator('#envDock .ed-i').first().click().catch(() => {}); await page.waitForTimeout(1300);
-await page.hover('#bKeys'); await page.waitForTimeout(500);
+await boardAction(page, '#bKeys', 'Горячие клавиши'); await page.waitForTimeout(500);
 const tb = await page.locator('#tip').boundingBox();
 check(await page.locator('#tip .hk-r').count() > 15 && await page.locator('#tip .hk-h').count() >= 3, 'горячие клавиши — по разделам, клавиши плашками');
 check(tb.y >= 0 && tb.y + tb.height <= 900 && tb.width > 400, 'подсказка широкая и целиком на экране');

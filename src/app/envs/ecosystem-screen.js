@@ -112,7 +112,7 @@
         { label:ENV.word.create, icon:'plus', act:openCreate },
         { label:'Конструктор схемы', icon:'layout', act:function(){ $('bBuild').click(); } },
         { label:'Размер текста', icon:'text', act:function(){ openTextMenu($('tsMore')); } },
-        { label:'Горячие клавиши', icon:'keys', act:function(){ $('bKeys').click(); } }
+        { label:'Горячие клавиши', icon:'keys', act:function(){ showTip($('bKeys'), 5000, $('tsMore')); } }
       ] },
       { label:'Настройки', icon:'pers', act:openPers }
     ], r.right - 230, r.bottom + 5, this);

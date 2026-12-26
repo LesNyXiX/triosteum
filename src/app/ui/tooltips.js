@@ -1,6 +1,6 @@
   /* ---------- подсказки у кнопок панели ---------- */
   var tipEl = $('tip'), tipTimer = null;
-  function showTip(btn, ms){
+  function showTip(btn, ms, anchor){
     if(document.body.classList.contains('docking')) return;
     var parts = btn.getAttribute('data-tip').split('|');
     var sub = parts[1] || '';
@@ -11,7 +11,7 @@
     var rows = /\n/.test(sub) && sub.split('\n').filter(function(l){ return l.indexOf(' — ') > 0; }).length >= 4;
     if(rows){ var sp = tipEl.querySelector('span'); sp.className = 'hk'; hintRows(sub, sp); }
     else tipEl.querySelector('span').textContent = sub;
-    var r = btn.getBoundingClientRect(), side = typeof dockSideOf === 'function' ? dockSideOf(btn) : 'left';
+    var r = (anchor || btn).getBoundingClientRect(), side = anchor ? 'top' : (typeof dockSideOf === 'function' ? dockSideOf(btn) : 'left');
     tipEl.className = 'tip' + (side === 'left' ? '' : ' s-' + side) + (rows ? ' rows' : '');
     tipEl.style.removeProperty('--ay'); tipEl.style.removeProperty('--ax');
     if(side === 'top'){ tipEl.style.left = (r.left + r.width / 2) + 'px'; tipEl.style.top = (r.bottom + 10) + 'px'; }
