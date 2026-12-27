@@ -202,8 +202,12 @@ def route_case(c, s, body, w):
             "hours": s["due_hours"], "threshold": s["threshold"]}
 
 
+def batch_keys(body):
+    return {key + "_key": normalize("NFC", getattr(body, key)).casefold() for key in ("article", "lot")}
+
+
 def insert_case(c, space, s, body, w):
-    keys = {key + "_key": normalize("NFC", getattr(body, key)).casefold() for key in ("article", "lot")}
+    keys = batch_keys(body)
     duplicate = c.execute(text("""SELECT id FROM quality_cases WHERE space_id=:space
                                   AND article_key=:article_key AND lot_key=:lot_key"""),
                           {**params(space, w), **keys}).first()
@@ -270,6 +274,7 @@ def dashboard(space: str, before: int | None = None, mine: bool = False,
                                  FROM quality_cases WHERE {VISIBLE}"""), p).mappings().one()
     return {"name": name, "owner": owner, "can_review": owner or bool(s and str(s["reviewer_id"]) == w.user_id),
             "can_submit": bool(s and can_submit(s, w)), "settings": settings_out(s) if owner else None,
+            "submit_threshold_bp": int(s["threshold"] * 100) if s and can_submit(s, w) else None,
             "counts": dict(counts), "cases": [case_out(row, w) for row in items[:50]],
             "next": items[49]["id"] if len(items) > 50 else None}
 
@@ -303,7 +308,10 @@ def submit(space: str, body: CaseIn, w: Who = Depends(need)):
         require_submission(s, w)
         row = insert_case(c, space, s, body, w)
         if row is None:
-            return {"duplicate": True}
+            visible = c.execute(text(f"""SELECT id FROM quality_cases WHERE {VISIBLE}
+                                        AND article_key=:article_key AND lot_key=:lot_key"""),
+                                {**params(space, w), **visibility(s, w), **batch_keys(body)}).scalar()
+            return {"duplicate": True, **({"existing_case_id": visible} if visible is not None else {})}
         return {"case": case_out(row, w)}
 
 

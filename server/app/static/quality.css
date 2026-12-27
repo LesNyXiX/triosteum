@@ -65,6 +65,14 @@ img { max-width: 100%; max-height: 25rem; border-radius: .35rem; }
 .shift-grid a:hover { border-color: var(--accent); }
 .shift-grid .shift-alert { border-inline-start: .35rem solid #d97706; }
 h2, h3 { overflow-wrap: anywhere; }
+.quality-preview {
+  display: grid; gap: .3rem; padding: .65rem .8rem; margin: 0;
+  background: var(--bg); border-inline-start: .22rem solid var(--accent);
+  border-radius: .35rem; overflow-wrap: anywhere;
+}
+.quality-next { margin-block: .75rem; }
+#revise-check { scroll-margin-block-start: 1rem; }
+section form + h3, section .actions + h3 { margin-top: 1.15rem; }
 @media print {
   :root { color-scheme: light; --text: #000; --paper: #fff; --bg: #fff; }
   header a, nav, #notice, .actions, form { display: none !important; }

@@ -48,7 +48,15 @@ def test_route_roles_decisions_and_duplicates(client):
     case = BASE + "/cases/" + str(created["id"])
     assert controller.get(case + "/photo").headers["content-type"] == "image/png"
     assert outsider.get(case + "/photo").status_code == 403
-    assert controller.post(BASE + "/cases", json={**CHECK, "lot": "партия-1"}).json() == {"duplicate": True}
+    assert controller.post(BASE + "/cases", json={**CHECK, "lot": "партия-1"}).json() == {
+        "duplicate": True, "existing_case_id": created["id"],
+    }
+    second = member(client, client, "viewer")
+    assert client.put(BASE + "/settings", json={**settings, "contributors": [user_id(controller), user_id(second)]}).is_success
+    assert second.post(BASE + "/cases", json=CHECK).json() == {"duplicate": True}
+    assert second.get(case).status_code == 404
+    dashboard = controller.get(BASE).json()
+    assert dashboard["settings"] is None and dashboard["submit_threshold_bp"] == 200
     assert reviewer.get(BASE, params={"mine": True}).json()["counts"]["mine"] == 1
     decision = {"revision": 1, "action": "returned", "comment": "Уточните число проверенных"}
     assert controller.post(case + "/decision", json=decision).status_code == 403
