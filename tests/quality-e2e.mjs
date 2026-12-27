@@ -39,7 +39,20 @@ try {
   await checked(await desktop.request.put('/api/spaces/' + space, { data: { name: 'Участок ОТК', env:'mes', content: {}, rev: 0 } }));
   await owner.goto('/');
   await owner.locator('#envName').getByText('Производство (MES)', {exact:true}).waitFor();
-  await owner.getByRole('button', { name:'Рабочее место ОТК', exact:true }).click();
+  const spaceRoute = '**/api/spaces/' + space;
+  const failSave = route => route.request().method() === 'PUT'
+    ? route.fulfill({ status:503, json:{ detail:'Сервер временно недоступен' } }) : route.continue();
+  await owner.route(spaceRoute, failSave);
+  await owner.locator('#bAdd').click();
+  await owner.locator('[data-add="block"]').click();
+  await owner.mouse.click(550,360);
+  await owner.locator('#nodes .node').first().waitFor();
+  const qcShortcut = owner.getByRole('button', { name:'Рабочее место ОТК', exact:true });
+  await qcShortcut.click();
+  await owner.locator('#toast').getByText('Правки не сохранились. Повторите переход в ОТК.', {exact:true}).waitFor();
+  assert.equal(new URL(owner.url()).pathname,'/');
+  await owner.unroute(spaceRoute, failSave);
+  await qcShortcut.click();
   await owner.getByRole('link', { name: 'Настройки процесса' }).click();
   await owner.getByLabel('Ответственный за превышения').selectOption({ label: 'Начальник ОТК' });
   await owner.getByLabel('Допустимый брак, %').fill('2');

@@ -15,10 +15,17 @@
     button.title=name;
     button.onclick=function(){
       var id=p.id;
+      button.disabled=true;
       flushSave();
-      SERVER.flush().then(function(){
-        if(curId() === id) location.href='/quality/'+encodeURIComponent(id)+'?view='+view;
-      });
+      SERVER.settleSpace(id).then(function(){
+        if(curId() !== id) return;
+        flushSave();
+        if(SERVER.spaceHasPending(id)){
+          toast('Правки не сохранились. Повторите переход в ОТК.');
+          return;
+        }
+        location.href='/quality/'+encodeURIComponent(id)+'?view='+view;
+      }).finally(function(){ button.disabled=false; });
     };
   }
 

@@ -176,6 +176,16 @@
       // true — обновление вызвано конфликтом, общее «обновлено» показывать не нужно
       quietUpdate:function(k){ var q = !!quiet[k]; delete quiet[k]; return q; },
       flush:flushAll,
+      // Перед уходом дождаться и уже отправленной записи, и очереди этого пространства.
+      settleSpace:function(id){
+        var keys=[PJ+id,'meta:'+id];
+        return Promise.all(keys.map(function(key){
+          return Promise.resolve(inflight[key]).then(function(){ return flush(key); });
+        }));
+      },
+      spaceHasPending:function(id){
+        return [PJ+id,'meta:'+id].some(function(key){ return !!(pending[key] || inflight[key]); });
+      },
       // прямой запрос к API (команда, история версий): ответ {status, data}
       api:function(method, path, body){ return req(method, path, body); },
       // id и номер правки пространства на сервере
