@@ -8,6 +8,12 @@
   function P(id, lang, name, desc, code){ return { id:id, lang:lang, name:name, desc:desc, code:typeof code === 'string' ? code : JSON.stringify(code) }; }
 
   /* ---------- склад и логистика ---------- */
+  function whReorder(stock, usage, lead, safety, cover){
+    var point = usage * (lead + safety);
+    var status = usage <= 0 ? 'Норма' : stock <= usage * lead ? 'Срочно' : stock <= point ? 'Заказать' : 'Норма';
+    return { point:r2(point,0), days:usage > 0 ? r2(stock/usage,1) : '∞', status:status,
+      qty:status === 'Норма' ? 0 : Math.ceil(Math.max(0, usage * (lead + safety + cover) - stock)) };
+  }
   var WH_OPS = [
     opKind('reorder', 'Точка заказа', 'Сколько и что заказать: точка заказа, страховой запас, дни запаса',
       { stock:'Остаток', usage:'Расход в день', lead:'Срок поставки, дн.', safety:3, cover:14 },
@@ -15,10 +21,10 @@
       function(rows, p, ctx){
         var k = 0, out = rows.map(function(r){
           var o = cpRow(r), st = nv(r, p.stock), u = nv(r, p.usage), ld = nv(r, p.lead) || 7, sf = +p.safety || 0, cv = +p.cover || 14;
-          var rop = u * (ld + sf), status = st <= u * ld ? 'Срочно' : (st <= rop ? 'Заказать' : 'Норма');
-          o['Точка заказа'] = r2(rop, 0); o['Запас, дн.'] = u ? r2(st / u, 1) : '∞';
-          o['К заказу'] = status === 'Норма' ? 0 : Math.ceil(Math.max(0, u * (ld + sf + cv) - st)); o['Статус'] = status;
-          if(status !== 'Норма') k++; return o;
+          var plan = whReorder(st,u,ld,sf,cv);
+          o['Точка заказа'] = plan.point; o['Запас, дн.'] = plan.days;
+          o['К заказу'] = plan.qty; o['Статус'] = plan.status;
+          if(plan.qty > 0) k++; return o;
         });
         ctx.info = 'Заказать: ' + k + ' из ' + out.length; ctx.table(ctx.name, out); return out;
       }, function(p){ return 'страховой ' + (p.safety || 0) + ' дн., заказ на ' + (p.cover || 14) + ' дн.'; }),

@@ -121,3 +121,18 @@
     .cmdk-foot span:not(.cmdk-count){display:none}
   }
   .cmdk-s .n{color:var(--muted)}
+
+  .ts-stock-intake{display:none;white-space:nowrap;min-height:34px}
+  body[data-env="wh"]:not(.ts-catalog-open) .ts-stock-intake{display:inline-flex}
+  #tsStockDialog{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:18px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--ink);box-sizing:border-box}
+  #tsStockDialog::backdrop{background:rgba(0,0,0,.62)}
+  #tsStockDialog h2{margin:0 0 8px;font-size:19px}
+  #tsStockDialog p{margin:8px 0;color:var(--muted)}
+  #tsStockDialog p:empty{display:none}
+  #tsStockDialog .ts-stock-error{color:var(--red-soft)}
+  #tsStockDialog label{display:block;margin:10px 0 4px;font-weight:600}
+  #tsStockRows{width:100%;height:auto;min-height:6rem;box-sizing:border-box;padding:8px;resize:vertical}
+  .ts-stock-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  .ts-stock-table{overflow:auto;max-height:260px}
+  .ts-stock-table table{width:100%;border-collapse:collapse}
+  .ts-stock-table :is(td,th){border-bottom:1px solid var(--line2);padding:6px;text-align:left;overflow-wrap:anywhere;max-width:180px}
