@@ -99,6 +99,7 @@
     "app/envs/industry.js",
     "app/envs/industry-deep.js",
     "app/envs/graphics.js",
+    "app/envs/engineering.js",
     "app/envs/custom.js",
     "app/ext/ext.js",
     "app/ext/workshop.js",

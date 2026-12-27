@@ -54,10 +54,10 @@
   var tsRooms = [
     ['Разработка','IDE и отладка','code'],
     ['Графика','Векторный холст','vector'],
-    ['Инженерия','Чертёж детали','cad'],
+    ['Инженерия','Эскиз детали с размерами','cad'],
     ['Офис','Документ и таблица','docs'],
-    ['Студия ИИ','Разбор заметок','ai'],
-    ['Автоматизация','Правила и запуск','flow']
+    ['Студия ИИ','Схема по описанию','ai'],
+    ['Автоматизация','Маршруты документов','flow']
   ];
   function tsRoomButtons(box, descriptions){
     box.replaceChildren();
@@ -67,9 +67,8 @@
       b.prepend(h('span', { 'class':'ts-room-icon', 'aria-hidden':'true', html:tsIcon(({code:'code',vector:'vector',cad:'box',docs:'note',ai:'ai',flow:'flow'})[room[2]]) }));
       b.addEventListener('click', function(){
         closeEco(); tsCloseNav();
-        if(room[2] === 'cad'){ toast('Редактор чертежей пока недоступен'); return; }
         if(room[2] === 'ai') openArc();
-        else if(room[2] === 'flow'){ if(isOffice()) ofSetTab('auto'); else backToCanvas(); }
+        else if(room[2] === 'flow'){ if(ENV.id !== 'docs') goEnv('docs'); ofSetTab('auto'); }
         else goEnv(room[2]);
       });
       box.appendChild(b);
@@ -165,7 +164,7 @@
     });
     Object.keys(ENVS).forEach(function(k){
       var e = ENVS[k], n = envProjects(k).length, here = ENV.id === k;
-      var ii = ({code:'code',docs:'note',photo:'img',vector:'vector',mes:'flow',fin:'chart',hr:'person',crm:'inbox',analytics:'chart'})[k] || 'box';
+      var ii = ({code:'code',docs:'note',photo:'img',vector:'vector',cad:'box',mes:'flow',fin:'chart',hr:'person',crm:'inbox',analytics:'chart'})[k] || 'box';
       var card = h('article', { 'class':'eco-card go' + (here ? ' here' : ''), style:'--ec:' + e.color }, [
         h('div', { 'class':'eco-top' }, [ h('span', { 'class':'eco-ic ts-line-icon', html:tsIcon(ii) }),
           here ? h('span', { 'class':'eco-tag', text:'вы здесь' }) : e.custom ? h('span', { 'class':'eco-tag org', text:'компании', title:'Своя среда вашей организации' + (e.byName ? ' · создал ' + e.byName : '') }) : null ].filter(Boolean)),
@@ -193,8 +192,10 @@
         });
         openMenuAt(entries, r.right - 190, r.bottom + 5, more);
       });
+      if(e.demo || e.seed) card.appendChild(h('button', { type:'button', 'class':'btn sm ts-env-example', text:'Пример',
+        'aria-label':'Пример: ' + e.name, on:{ click:function(ev){ ev.stopPropagation(); goEnv(k, true); } } }));
       card.appendChild(more);
-      groups[e.custom ? 'Пространство' : k === 'code' ? 'Процессы' : ['docs','photo','vector'].indexOf(k) >= 0 ? 'Офис и графика' : 'Предприятие'].appendChild(card);
+      groups[e.custom ? 'Пространство' : k === 'code' ? 'Процессы' : ['docs','photo','vector','cad'].indexOf(k) >= 0 ? 'Офис и графика' : 'Предприятие'].appendChild(card);
     });
     function link(group, title, icon, action){
       groups[group].appendChild(h('button', { type:'button', 'class':'ts-nav-link', html:tsIcon(({layout:'flow',lib:'box',map:'split',folder:'folder',undo:'clock',group:'person',pers:'settings'})[icon] || 'path') + ' ' + title, on:{ click:function(){ closeEco(); action(); } } }));

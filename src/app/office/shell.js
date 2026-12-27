@@ -131,6 +131,11 @@
   function ofIcon(type, size){ return SVGI(FT[type].ic, size); }
 
   /* ---------- оболочка: вкладки, проводник ---------- */
+  function ofToggleInspector(e){
+    var button=e.currentTarget, panel=$(button.getAttribute('aria-controls'));
+    if(!panel) return;
+    button.setAttribute('aria-expanded',String(panel.classList.toggle('ts-inspector-open')));
+  }
   function ofApplyMode(){
     var on = isOffice();
     $('otabs').hidden = !on;
@@ -224,9 +229,13 @@
   $('ofAiBtn').addEventListener('click', function(){ OF.ai = !OF.ai; ofRender(); if(OF.ai){ var t = $('ofAi').querySelector('textarea'); if(t) t.focus(); } });
   function newItems(dir){
     var d = dir === undefined ? OF.dir : dir;
-    return [{ head:'Создать' }].concat(ofTypes().concat(['folder']).map(function(t){
+    var starter = ENV.office && ENV.office.starter;
+    var header = [{ head:'Создать' }];
+    if(starter) header.push({ label:starter.label, icon:'vector', act:function(){ starter.open(d); } });
+    return header.concat(ofTypes().concat(['folder']).map(function(t){
       return { label:FT[t].name, swatch:FT[t].color, act:function(){ var prev = OF.dir; OF.dir = d; newFile(t); OF.dir = t === 'folder' ? d : prev; if(t === 'folder') ofRender(); } };
-    })).concat([{ sep:true }, { label:'Из шаблона…', icon:'lib', act:openTpl }, { label:'Открыть файл с компьютера…', icon:'upload', act:function(){ ofImportIn.click(); } }]);
+    })).concat([{ sep:true }], ENV.office && ENV.office.noTpl ? [] : [{ label:'Из шаблона…', icon:'lib', act:openTpl }],
+      [{ label:'Открыть файл с компьютера…', icon:'upload', act:function(){ ofImportIn.click(); } }]);
   }
   function fileMenu(f, x, y){
     var folders = ofItems().filter(function(z){ return z.type === 'folder' && z.id !== f.id; });
