@@ -1,24 +1,37 @@
 // Проверка путей через новую шапку. SHOTS и BEFORE_HTML включают снимки для сравнения.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const application = new URL('../docs/index.html', import.meta.url).href;
+const html = await readFile(new URL('../docs/index.html', import.meta.url));
 const output = process.env.SHOTS;
 const before = process.env.BEFORE_HTML;
 if (output) await mkdir(output, { recursive: true });
 
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+// Use a stable origin across reloads: browser storage on file:// is not defined.
+const server = createServer((_, response) => {
+  response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  response.end(html);
+});
+await new Promise((resolve, reject) => {
+  server.once('error', reject);
+  server.listen(0, '127.0.0.1', resolve);
+});
+const application = 'http://127.0.0.1:' + server.address().port;
+let browser;
 try {
+  browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   for (const width of [1440, 390]) {
     const narrow = width < 500;
     if (before && output) await visit(pathToFileURL(before).href, 'before', width, narrow);
     await visit(application, 'after', width, narrow);
   }
 } finally {
-  await browser.close();
+  try { await browser?.close(); }
+  finally { await new Promise(resolve => server.close(resolve)); }
 }
 
 async function visit(url, version, width, narrow) {
@@ -119,9 +132,13 @@ async function visit(url, version, width, narrow) {
   if (changed) {
     await page.locator('#projBtn').click();
     await page.getByRole('menuitem', {name:'Закрепить в боковой панели'}).click();
-    assert.match(await page.locator('#tsProjects').textContent(), /ЗакрепленоПодготовка отчёта/);
+    const pinned = page.locator('#tsProjects').filter({ hasText: /ЗакрепленоПодготовка отчёта/ });
+    const readPins = () => page.evaluate(() => JSON.parse(localStorage.getItem('triosteum.sidebarPinned')));
+    assert.deepEqual(await readPins(), ['p1'], 'закрепление записано до перезагрузки');
+    assert.equal(await pinned.count(), 1, 'закрепление появилось в боковой панели');
     await page.reload();
-    assert.match(await page.locator('#tsProjects').textContent(), /ЗакрепленоПодготовка отчёта/);
+    await pinned.waitFor({ state: 'attached', timeout: 5000 });
+    assert.deepEqual(await readPins(), ['p1'], 'закрепление осталось в хранилище после перезагрузки');
     await page.locator('#envChip').press('Enter');
     assert.equal(await page.locator('#tsHub > button').count(), 6);
     assert.equal(await page.locator('.ts-catalog-group').count(), 4);
