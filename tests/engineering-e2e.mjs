@@ -59,12 +59,29 @@ try {
     }
     assert.equal(await page.locator('#veArt > g > ellipse').count(),4,'четыре отверстия');
     assert.match(await page.locator('#veArt').textContent(),/140 мм/);
+    const title = page.locator('#veArt text').filter({hasText:'140 мм'});
+    const originalFontSize = Number(await title.getAttribute('font-size'));
+    const layer = page.locator('#veLayers .ie-layer').filter({hasText:'Размер по горизонтали'});
+    if(mobile) await page.getByRole('button',{name:'Слои и свойства',exact:true}).click();
+    await layer.click();
+    const labelWidth = page.locator('#veProps input[aria-label="Ш"]');
+    await labelWidth.fill('85');
+    await labelWidth.blur();
+    await page.waitForFunction(original => [...document.querySelectorAll('#veArt text')].some(el =>
+      el.textContent === '140 мм' && Number(el.getAttribute('font-size')) !== original), originalFontSize);
+    const resizedFontSize = Number(await title.getAttribute('font-size'));
+    assert.ok(Number.isFinite(resizedFontSize) && resizedFontSize > originalFontSize,
+      'увеличение ширины даёт конечный кегль, получено: '+resizedFontSize);
+    if(mobile) await page.getByRole('button',{name:'Слои и свойства',exact:true}).click();
     const [download] = await Promise.all([page.waitForEvent('download'),page.locator('#topRun').click()]);
     assert.match(download.suggestedFilename(),/\.svg$/i);
-    assert.match(readFileSync(await download.path(),'utf8'),/140 мм/);
+    const svg = readFileSync(await download.path(),'utf8');
+    assert.match(svg,/140 мм/);
+    assert.doesNotMatch(svg, /(?:Infinity|NaN)/, 'SVG содержит только конечные размеры');
     await page.reload();
     await page.locator('#veArt').waitFor();
     assert.equal(await page.locator('#veArt > g > ellipse').count(),4,'чертёж сохранён после перезагрузки');
+    assert.equal(Number(await title.getAttribute('font-size')),resizedFontSize,'кегль сохранён после перезагрузки');
     assert.deepEqual(errors,[]);
     if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/engineering-'+width+'.png'});
     if(mobile){

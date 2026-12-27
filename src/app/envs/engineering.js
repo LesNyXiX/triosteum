@@ -6,8 +6,10 @@
     var pageW = Math.ceil(Math.max(420,w+140)), pageH = Math.ceil(hh+195), x = (pageW-w)/2, y = 110;
     var ink = '#172637', mark = '#2563EB', metal = '#ECF4FF', dia = p.d*k, off = p.inset*k;
     function shape(t, name, left, top, width, height, style){
-      items.push(Object.assign({ id:veId(), t:t, name:name, x:left, y:top, w:width, h:height,
-        r:0, stroke:ink, sw:2, fill:'none', op:1 }, style || {}));
+      var item = Object.assign({ id:veId(), t:t, name:name, x:left, y:top, w:width, h:height,
+        r:0, stroke:ink, sw:2, fill:'none', op:1 }, style || {});
+      if(t === 'text') veTextBox(item);
+      items.push(item);
     }
     function line(name, a,b,c,d, color, sw){
       shape('line',name,Math.min(a,c),Math.min(b,d),Math.abs(c-a),Math.abs(d-b),{ flip:(c-a)*(d-b)<0, stroke:color, sw:sw || 1 });
