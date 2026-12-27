@@ -122,20 +122,23 @@
   }
   .cmdk-s .n{color:var(--muted)}
 
-  :is(.ts-stock-intake,.ts-crm-follow){display:none;white-space:nowrap;min-height:34px}
+  :is(.ts-stock-intake,.ts-crm-follow,.ts-cash-gap){display:none;white-space:nowrap;min-height:34px}
   body[data-env="wh"]:not(.ts-catalog-open) .ts-stock-intake,
-  body[data-env="crm"]:not(.ts-catalog-open) .ts-crm-follow{display:inline-flex}
-  :is(#tsStockDialog,#tsCrmFollowDialog){width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:18px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--ink);box-sizing:border-box}
-  :is(#tsStockDialog,#tsCrmFollowDialog)::backdrop{background:rgba(0,0,0,.62)}
+  body[data-env="crm"]:not(.ts-catalog-open) .ts-crm-follow,
+  body[data-env="fin"]:not(.ts-catalog-open) .ts-cash-gap{display:inline-flex}
+  :is(#tsStockDialog,#tsCrmFollowDialog,#tsCashGapDialog){width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:18px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--ink);box-sizing:border-box}
+  :is(#tsStockDialog,#tsCrmFollowDialog,#tsCashGapDialog)::backdrop{background:rgba(0,0,0,.62)}
+  #tsCashOpening{max-width:14rem;width:100%}
+  .ts-cash-negative{color:var(--red-soft);font-weight:600}
   #tsCrmFollowDays{max-width:8rem}
   #tsCrmFollowDialog h3{margin:12px 0 4px;font-size:15px}
-  :is(#tsStockDialog,#tsCrmFollowDialog) h2{margin:0 0 8px;font-size:19px}
-  :is(#tsStockDialog,#tsCrmFollowDialog) p{margin:8px 0;color:var(--muted)}
-  :is(#tsStockDialog,#tsCrmFollowDialog) p:empty{display:none}
-  :is(#tsStockDialog,#tsCrmFollowDialog) :is(.ts-stock-error,.ts-crm-follow-error){color:var(--red-soft)}
-  :is(#tsStockDialog,#tsCrmFollowDialog) label{display:block;margin:10px 0 4px;font-weight:600}
-  :is(#tsStockRows,#tsCrmFollowRows){width:100%;height:auto;min-height:6rem;box-sizing:border-box;padding:8px;resize:vertical}
-  :is(.ts-stock-actions,.ts-crm-follow-actions){display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-  :is(.ts-stock-table,.ts-crm-follow-table){overflow:auto;max-height:260px}
-  :is(.ts-stock-table,.ts-crm-follow-table) table{width:100%;border-collapse:collapse}
-  :is(.ts-stock-table,.ts-crm-follow-table) :is(td,th){border-bottom:1px solid var(--line2);padding:6px;text-align:left;overflow-wrap:anywhere;max-width:180px}
+  :is(#tsStockDialog,#tsCrmFollowDialog,#tsCashGapDialog) h2{margin:0 0 8px;font-size:19px}
+  :is(#tsStockDialog,#tsCrmFollowDialog,#tsCashGapDialog) p{margin:8px 0;color:var(--muted)}
+  :is(#tsStockDialog,#tsCrmFollowDialog,#tsCashGapDialog) p:empty{display:none}
+  :is(#tsStockDialog,#tsCrmFollowDialog,#tsCashGapDialog) :is(.ts-stock-error,.ts-crm-follow-error,.ts-cash-error){color:var(--red-soft)}
+  :is(#tsStockDialog,#tsCrmFollowDialog,#tsCashGapDialog) label{display:block;margin:10px 0 4px;font-weight:600}
+  :is(#tsStockRows,#tsCrmFollowRows,#tsCashGapRows){width:100%;height:auto;min-height:6rem;box-sizing:border-box;padding:8px;resize:vertical}
+  :is(.ts-stock-actions,.ts-crm-follow-actions,.ts-cash-actions){display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  :is(.ts-stock-table,.ts-crm-follow-table,.ts-cash-table){overflow:auto;max-height:260px}
+  :is(.ts-stock-table,.ts-crm-follow-table,.ts-cash-table) table{width:100%;border-collapse:collapse}
+  :is(.ts-stock-table,.ts-crm-follow-table,.ts-cash-table) :is(td,th){border-bottom:1px solid var(--line2);padding:6px;text-align:left;overflow-wrap:anywhere;max-width:180px}
