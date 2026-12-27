@@ -70,6 +70,7 @@
     "app/ui/tooltips.js",
     "app/workspace/menu.js",
     "app/workspace/projects.js",
+    "app/workspace/quality-entry.js",
     "app/workspace/backups.js",
     "app/workspace/files-io.js",
     "app/workspace/command-palette.js",

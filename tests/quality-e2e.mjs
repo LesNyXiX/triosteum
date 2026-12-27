@@ -36,18 +36,32 @@ try {
   }
   const email = await invite(mobile, 'Контролёр', 'viewer');
   await invite(approval, 'Начальник ОТК', 'approver');
-  await checked(await desktop.request.put('/api/spaces/' + space, { data: { name: 'Участок ОТК', content: {}, rev: 0 } }));
+  await checked(await desktop.request.put('/api/spaces/' + space, { data: { name: 'Участок ОТК', env:'mes', content: {}, rev: 0 } }));
   await owner.goto('/');
-  await owner.locator('#cmdBtn').click();
-  await owner.locator('#cmdQ').fill('Контроль брака');
-  await owner.locator('#cmdList .cmdk-i', { hasText: 'Контроль брака' }).click();
+  await owner.locator('#envName').getByText('Производство (MES)', {exact:true}).waitFor();
+  await owner.getByRole('button', { name:'Рабочее место ОТК', exact:true }).click();
   await owner.getByRole('link', { name: 'Настройки процесса' }).click();
   await owner.getByLabel('Ответственный за превышения').selectOption({ label: 'Начальник ОТК' });
   await owner.getByLabel('Допустимый брак, %').fill('2');
   await owner.getByRole('checkbox', { name: 'Контролёр' }).check();
   await owner.getByRole('button', { name: 'Сохранить' }).click();
   await owner.getByRole('link', { name: 'Ссылка на форму проверки' }).waitFor();
+  const outsider = await browser.newContext({baseURL});
+  await invite(outsider, 'Наблюдатель без назначения', 'viewer');
+  const outsiderPage = await outsider.newPage();
+  await outsiderPage.goto('/');
+  assert.equal(await outsiderPage.locator('#envName').textContent(), 'Производство (MES)');
+  assert.equal(await outsiderPage.getByRole('button', {name:/^(Рабочее место ОТК|Проверить партию в ОТК)$/}).count(), 0, 'нет лишней кнопки без назначения');
+  await outsider.close();
 
+  await controller.goto('/');
+  assert.equal(await controller.locator('#envName').textContent(), 'Производство (MES)');
+  const intake = controller.getByRole('button', {name:'Проверить партию в ОТК',exact:true});
+  await intake.waitFor();
+  const box = await intake.boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 390 && box.height >= 32, 'вход ОТК виден на телефоне');
+  await intake.click();
+  await controller.getByRole('heading', { name:'Новая проверка' }).waitFor();
   await mobile.request.post('/api/auth/logout');
   await controller.goto(path + '?view=form');
   await controller.locator('#email').fill(email);
@@ -85,7 +99,8 @@ try {
   await controller.getByRole('link', { name: /Мне на доработку/ }).click();
   await controller.getByRole('heading', { name: 'Мне на доработку' }).waitFor();
 
-  await reviewer.goto(path);
+  await reviewer.goto('/');
+  await reviewer.getByRole('button', {name:'Рабочее место ОТК',exact:true}).click();
   await reviewer.getByRole('link', { name: /Ждут моего решения.*1/ }).click();
   await reviewer.getByRole('link', { name: /Куртка 17/ }).click();
   await reviewer.getByLabel('Комментарий к решению').fill('Пересчитайте выборку');
