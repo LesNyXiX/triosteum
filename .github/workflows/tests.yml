@@ -83,6 +83,7 @@ jobs:
         run: |
           npm run test:envs
           node tests/warehouse-intake-e2e.mjs
+          node tests/crm-followup-e2e.mjs
           npm run test:office
           npm run test:graphics
           node tests/engineering-e2e.mjs
