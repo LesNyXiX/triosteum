@@ -107,7 +107,7 @@ async function readPhoto(file) {
   });
 }
 
-function checkForm(record) {
+function checkForm(dashboard, record) {
   const form = el('form');
   const article = input('article', 'text', { required: '', maxlength: 100, value: record?.article, readonly: record ? '' : null });
   const lot = input('lot', 'text', { required: '', maxlength: 100, value: record?.lot, readonly: record ? '' : null });
@@ -115,9 +115,31 @@ function checkForm(record) {
   const defects = input('defects', 'number', { required: '', inputmode: 'numeric', min: 0, max: 10000000, value: record?.defects });
   const note = el('textarea', { rows: 3, maxlength: 1000 }, record?.note || '');
   const photo = input('photo', 'file', { accept: 'image/jpeg,image/png,image/webp' });
+  const preview = el('p', { id: 'quality-preview', class: 'quality-preview', 'aria-live': 'polite' });
+  function showPreview() {
+    const total = inspected.valueAsNumber, bad = defects.valueAsNumber, limit = dashboard.submit_threshold_bp;
+    if (!inspected.validity.valid || !defects.validity.valid || !Number.isInteger(limit)) {
+      preview.textContent = 'Введите, сколько изделий проверили и сколько из них с дефектом.';
+      return;
+    }
+    if (bad > total) {
+      preview.textContent = 'Число дефектных изделий больше числа проверенных.';
+      return;
+    }
+    const above = bad * 10000 > total * limit;
+    const percent = 100 * bad / total;
+    // Если отображение в сотых скрывает отличие от допуска, показываем больше знаков.
+    const extra = above && Math.round(percent * 100) === limit;
+    const fmt = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: extra ? 10 : 2 });
+    preview.replaceChildren(el('strong', null, `Брак: ${fmt.format(percent)}% · Допуск: ${fmt.format(limit / 100)}%`),
+      el('span', null, above ? 'Выше допуска: проверка уйдёт на рассмотрение' : 'В пределах допуска: решение мастера не нужно'));
+  }
+  inspected.addEventListener('input', showPreview);
+  defects.addEventListener('input', showPreview);
+  showPreview();
   form.append(el('div', { class: 'grid' }, label(fields.article, article), label(fields.lot, lot)),
-    el('div', { class: 'grid' }, label(fields.inspected, inspected), label(fields.defects, defects)),
-    label(fields.note, note), label('Фото, до 512 КБ', photo),
+    el('div', { class: 'grid' }, label(fields.inspected, inspected), label(fields.defects, defects)), preview,
+    label(fields.note, note), label('Фото (необязательно)', photo),
     el('div', { class: 'actions' }, el('button', { type: 'submit' }, record ? 'Отправить повторно' : 'Отправить проверку')));
   submitForm(form, async () => {
     if (Number(defects.value) > Number(inspected.value)) throw new Error('Число дефектных изделий больше числа проверенных');
@@ -127,7 +149,12 @@ function checkForm(record) {
       location.href = linkTo(record.id);
     } else {
       const result = await api('/cases', 'POST', { ...data, article: article.value, lot: lot.value });
-      if (result.duplicate) throw new Error('Проверка для этого артикула и партии уже есть в реестре');
+      if (result.duplicate) {
+        notice.append('Проверка этого артикула и партии уже сохранена. ',
+          result.existing_case_id ? el('a', { href: linkTo(result.existing_case_id) }, 'Открыть существующую проверку') : '');
+        if (result.existing_case_id) notice.querySelector('a').focus();
+        return;
+      }
       location.href = linkTo(result.case.id);
     }
   });
@@ -192,7 +219,15 @@ function showRegister(dashboard, view) {
 async function showCase(id, dashboard) {
   const record = await api('/cases/' + encodeURIComponent(id));
   const summary = el('p', null, `Проверено: ${record.inspected} · Дефектных: ${record.defects} · Брак: ${record.percent}% · Допуск: ${record.threshold}%`);
-  const actions = el('p', { class: 'actions' }, button('Распечатать акт', () => window.print()));
+  const needsCorrection = record.status === 'returned' && record.is_author && dashboard.can_submit;
+  const actions = el('p', { class: 'actions' },
+    needsCorrection ? el('a', { class:'button', href:'#revise-check' }, 'Исправить проверку') : '',
+    dashboard.can_submit ? el('a', { class:'button', href:'?view=form' }, 'Проверить ещё партию') : '',
+    button('Распечатать акт', () => window.print()));
+  const next = record.status === 'within_limit' ? 'Проверка сохранена: превышения нет'
+    : record.status === 'pending' ? (record.can_decide ? 'Нужно принять решение по проверке'
+      : record.reviewer_name ? 'Проверка передана на рассмотрение' : 'Проверка сохранена, но ответственный не назначен')
+    : needsCorrection ? 'Мастер просит уточнить данные' : '';
   const history = el('ol', null, ...record.history.map(event => el('li', null,
     `${states[event.action]} · ${event.actor} · ${date(event.at)}${event.comment ? ' · ' + event.comment : ''}`)));
   const created = el('p', null, 'Проверка от ', el('time', { datetime: record.created_at }, date(record.created_at)));
@@ -205,7 +240,9 @@ async function showCase(id, dashboard) {
       : record.status === 'pending' ? el('p', { class: 'overdue' }, 'Требуется назначить ответственного') : '',
     summary, dueLine(record), finished, record.note ? el('p', null, record.note) : '',
     record.has_photo ? el('p', null, el('img', { src: endpoint + '/cases/' + record.id + '/photo', alt: 'Фотография дефекта' })) : '',
-    el('h3', null, 'История'), history, actions);
+    next ? el('div', { class:'quality-preview quality-next' }, el('strong', null, next),
+      needsCorrection ? el('span', null, record.history.at(-1)?.comment || 'Уточните данные проверки') : '') : '',
+    actions);
   if (record.can_decide) {
     const comment = el('textarea', { name: 'comment', maxlength: 1000, rows: 3, required: '' });
     const form = el('form', null, label('Комментарий к решению', comment),
@@ -219,9 +256,10 @@ async function showCase(id, dashboard) {
     });
     content.append(form);
   }
-  if (record.status === 'returned' && record.is_author && dashboard.can_submit) {
-    content.append(el('h3', null, 'Исправить проверку'), checkForm(record));
+  if (needsCorrection) {
+    content.append(el('h3', {id:'revise-check', tabindex:'-1'}, 'Исправить проверку'), checkForm(dashboard, record));
   }
+  content.append(el('h3', null, 'История'), history);
 }
 
 async function showSettings(dashboard) {
@@ -312,7 +350,7 @@ async function main() {
   if (id) await showCase(id, dashboard);
   else if (view === 'settings' && dashboard.owner) await showSettings(dashboard);
   else if (view === 'import' && dashboard.can_submit) showImport(dashboard.owner);
-  else if (view === 'form' && dashboard.can_submit) heading('Новая проверка', checkForm());
+  else if (view === 'form' && dashboard.can_submit) heading('Новая проверка', checkForm(dashboard));
   else if (!dashboard.settings && dashboard.owner) {
     heading('Настройте контроль брака', el('a', { class: 'button', href: '?view=settings' }, 'Настройки процесса'));
   } else if (view === 'shift') showShift(dashboard);
