@@ -24,7 +24,7 @@ await page.goto(URL); await page.waitForTimeout(800);
 
 await page.click('#envChip'); await page.waitForTimeout(200);
 const cards = await page.$$eval('#ecoGrid .eco-card.go h3', (x) => x.map((h) => h.textContent));
-check(cards.length === 10, 'в экосистеме 10 сред: ' + cards.join(', '));
+check(cards.length === 11, 'в экосистеме 11 сред: ' + cards.join(', '));
 check(await page.$$eval('#ecoGrid .eco-card.soon', (x) => x.length) === 0, 'карточек «скоро» не осталось');
 
 // [среда, пример (часть названия в меню, пусто — первый), ожидаемые строки журнала]
@@ -46,10 +46,12 @@ for (const [name, demo, lines] of cases) {
   console.log(name + (demo ? ' · ' + demo : ''));
   if (!(await page.isVisible('#eco'))) { await page.click('#envChip'); await page.waitForTimeout(200); }
   const card = page.locator('#ecoGrid .eco-card.go', { hasText: name });
-  await card.locator('.ts-env-more').press('Enter');
-  const menu = page.locator('#ctx');
-  if (demo) await menu.getByRole('menuitem').filter({hasText:demo}).first().click();
-  else await menu.getByRole('menuitem').filter({hasNotText:'Новое пространство'}).first().click();
+  if (demo) {
+    await card.locator('.ts-env-more').press('Enter');
+    await page.locator('#ctx').getByRole('menuitem').filter({hasText:demo}).first().click();
+  } else {
+    await card.getByRole('button',{name:'Пример: ' + name,exact:true}).click();
+  }
   await page.waitForTimeout(600);
   const n = await page.$$eval('.node', (x) => x.length);
   check(n >= 9, 'пример открыт, блоков: ' + n);

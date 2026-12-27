@@ -393,6 +393,8 @@
     var B = function(label, html, fn, cls){ var b = h('button', { type:'button', 'class':'rb' + (cls ? ' ' + cls : ''), title:label, 'aria-label':label, html:html }); b.addEventListener('mousedown', function(e){ e.preventDefault(); }); b.addEventListener('click', fn); return b; };
     var menu = function(btn, items){ var r = btn.getBoundingClientRect(); openMenuAt(items, r.left, r.bottom + 4); };
     m.appendChild(h('div', { 'class':'ribbon', role:'toolbar', 'aria-label':'Векторный рисунок' }, [
+      h('button', { type:'button', 'class':'rb ts-inspector-toggle', text:'Слои и свойства', 'aria-expanded':'false',
+        'aria-controls':'veInspector', on:{ click:ofToggleInspector } }),
       B('Отменить (Ctrl+Z)', SVGI('<path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-2"/>', 16), veUndo), B('Повторить (Ctrl+Shift+Z)', SVGI('<path d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h2"/>', 16), veRedo),
       h('span', { 'class':'rsep' }),
       B('Объект', '<span class="rt">Объект ▾</span>', function(e){ menu(e.currentTarget, [{ head:'Объект' }, { label:'Дублировать', kb:MOD + 'D', icon:'copy', act:veDuplicate }, { label:'Копировать', kb:MOD + 'C', icon:'copy', act:function(){ veCopy(false); } }, { label:'Вставить', kb:MOD + 'V', icon:'paste', act:vePaste }, { sep:true }, { label:'Сгруппировать', kb:MOD + 'G', icon:'layout', act:veGroup }, { label:'Разгруппировать', kb:MOD + '⇧G', icon:'layout', act:veUngroup }, { label:'Преобразовать в кривые', icon:'edit', act:veCurves }, { sep:true }, { label:'На передний план', icon:'redo', act:function(){ veOrder('front'); } }, { label:'На задний план', icon:'undo', act:function(){ veOrder('back'); } }, { sep:true }, { label:'Удалить', kb:'Del', icon:'trash', danger:true, act:veDelete }]); }),
@@ -406,7 +408,7 @@
     var NS = 'http://www.w3.org/2000/svg', art = document.createElementNS(NS, 'svg'), hud = document.createElementNS(NS, 'svg');
     art.setAttribute('id', 'veArt'); art.setAttribute('class', 've-art'); hud.setAttribute('id', 'veHud'); hud.setAttribute('class', 've-hud'); hud.setAttribute('overflow', 'visible');
     var view = h('div', { 'class':'ie-view ve-view', id:'veView', tabindex:'0', 'aria-label':'Монтажная область. Колесо с Ctrl — масштаб, пробел — рука' }, [ h('div', { 'class':'ve-stage', id:'veStage' }, [ art, hud ]) ]);
-    var side = h('div', { 'class':'ie-side ve-side' }, [ h('div', { id:'veProps', 'class':'ve-props' }), h('div', { 'class':'ie-sh', text:'Слои' }), h('div', { id:'veLayers', 'class':'ie-llist' }) ]);
+    var side = h('div', { id:'veInspector', 'class':'ie-side ve-side' }, [ h('div', { id:'veProps', 'class':'ve-props' }), h('div', { 'class':'ie-sh', text:'Слои' }), h('div', { id:'veLayers', 'class':'ie-llist' }) ]);
     m.appendChild(h('div', { 'class':'ie-body' }, [ tools, view, side ]));
     veSetTool(VE.tool); veRenderNow(); vePanels();
     setTimeout(function(){ if(!VE.fitted){ veFit(); VE.fitted = true; } else { veApplyView(); } }, 0);

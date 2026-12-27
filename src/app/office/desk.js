@@ -3,9 +3,12 @@
     var path = OF.dir ? ofPath(ofFile(OF.dir)).concat([ofFile(OF.dir)]) : [];
     var crumbs = h('nav', { 'class':'crumbs', 'aria-label':'Путь' }, [ h('button', { type:'button', text:'Рабочий стол', on:{ click:function(){ OF.dir = null; ofRender(); } } }) ]);
     path.forEach(function(p){ crumbs.appendChild(h('span', { 'class':'sl', text:'/' })); crumbs.appendChild(h('button', { type:'button', text:p.name, on:{ click:function(){ OF.dir = p.id; ofRender(); } } })); });
+    var restricted = !!(ENV.office && ENV.office.noTpl);
+    var starter = ENV.office && ENV.office.starter;
     var bar = h('div', { 'class':'desk-bar' }, [ crumbs, h('span', { 'class':'grow' }) ].concat(ofTypes().concat(['folder']).map(function(t){
       return h('button', { type:'button', 'class':'btn sm nb', style:'--fc:' + FT[t].color, title:'Создать: ' + FT[t].name, on:{ click:function(){ newFile(t); if(t === 'folder') ofRender(); } } }, [ h('span', { 'class':'ic', html:ofIcon(t, 15) }), h('span', { text:FT[t].name }) ]);
     })).concat([
+      starter ? h('button', { type:'button', 'class':'btn sm primary', text:starter.label, on:{ click:function(){ starter.open(OF.dir); } } }) : null,
       ENV.office && ENV.office.noTpl ? null : h('button', { type:'button', 'class':'btn sm', text:'Шаблоны', on:{ click:openTpl } }),
       h('button', { type:'button', 'class':'btn sm', text:OF.view === 'icons' ? 'Списком' : 'Значками', on:{ click:function(){ OF.view = OF.view === 'icons' ? 'list' : 'icons'; ofRender(); } } }),
       OF.view === 'icons' ? h('button', { type:'button', 'class':'btn sm', text:'Упорядочить', on:{ click:arrangeDesk } }) : null
@@ -19,10 +22,12 @@
       area.appendChild(h('div', { 'class':'desk-empty' }, [
         h('div', { 'class':'de-ic', html:SVGI('<path d="M3 7a1 1 0 011-1h5l2 2h8a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1z"/><path d="M12 11v5M9.5 13.5h5"/>', 26) }),
         h('h2', { text:OF.dir ? 'Папка пустая' : 'Рабочий стол пуст' }),
-        h('p', { text:'Создайте документ, таблицу, презентацию или форму кнопками выше, откройте шаблон или перетащите сюда файлы Word, Excel и CSV. Кнопка «AI-помощник» создаст файлы по описанию.' }),
+        h('p', { text:starter ? starter.hint : restricted ? 'Создайте файл кнопками сверху или перетащите сюда изображение.' : 'Создайте документ, таблицу, презентацию или форму кнопками выше, откройте шаблон или перетащите сюда файлы Word, Excel и CSV. Кнопка «AI-помощник» создаст файлы по описанию.' }),
         h('div', { 'class':'bld-acts', style:'justify-content:center' }, [
-          h('button', { type:'button', 'class':'btn primary', text:'Открыть шаблон', on:{ click:openTpl } }),
-          !OF.dir && !ofItems().length ? h('button', { type:'button', 'class':'btn', text:'Загрузить пример офиса', on:{ click:seedOffice } }) : null
+          restricted ? null : h('button', { type:'button', 'class':'btn primary', text:'Открыть шаблон', on:{ click:openTpl } }),
+          !OF.dir && !ofItems().length && (ENV.seed || !restricted) ? h('button', { type:'button', 'class':'btn',
+            text:restricted ? 'Открыть пример среды' : 'Загрузить пример офиса',
+            on:{ click:restricted ? ENV.seed : seedOffice } }) : null
         ].filter(Boolean))
       ]));
     }

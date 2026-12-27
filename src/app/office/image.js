@@ -325,6 +325,8 @@
     if(IE.f !== f){ IE = { f:f, layers:null, cur:0, tool:'brush', color:'#1D4ED8', color2:'#FFFFFF', size:24, hard:0.6, opacity:1, tol:32, contig:true, shape:'rect', stroke:4, shapeFill:false, font:'Inter, system-ui, sans-serif', fontSize:48, bold:true, grad:'linear', zoom:1, pan:{ x:0, y:0 }, sel:null, undo:[], redo:[], w:f.data.w, h:f.data.h, fitted:false }; }
     var B = function(label, html, fn, cls){ var b = h('button', { type:'button', 'class':'rb' + (cls ? ' ' + cls : ''), title:label, 'aria-label':label, html:html }); b.addEventListener('mousedown', function(e){ e.preventDefault(); }); b.addEventListener('click', fn); return b; };
     m.appendChild(h('div', { 'class':'ribbon', role:'toolbar', 'aria-label':'Изображение' }, [
+      h('button', { type:'button', 'class':'rb ts-inspector-toggle', text:'Слои', 'aria-expanded':'false',
+        'aria-controls':'ieInspector', on:{ click:ofToggleInspector } }),
       B('Отменить (Ctrl+Z)', SVGI('<path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-2"/>', 16), ieUndo), B('Повторить (Ctrl+Shift+Z)', SVGI('<path d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h2"/>', 16), ieRedo),
       h('span', { 'class':'rsep' }),
       B('Изображение', '<span class="rt">Изображение ▾</span>', function(e){ ieMenu(e.currentTarget, [{ head:'Изображение' }, { label:'Размер изображения…', icon:'layout', act:function(){ ieSizeDialog('image'); } }, { label:'Размер холста…', icon:'layout', act:function(){ ieSizeDialog('canvas'); } }, { label:'Повернуть на 90°', icon:'redo', act:function(){ ieTransform('rot'); } }, { label:'Отразить по горизонтали', icon:'redo', act:function(){ ieTransform('fh'); } }, { label:'Отразить по вертикали', icon:'redo', act:function(){ ieTransform('fv'); } }, { label:'Кадрировать по выделению', icon:'layout', act:function(){ ieSelOps('crop'); } }, { label:'Свести слои', icon:'layout', act:function(){ ieLayerAct('flat'); } }]); }),
@@ -340,7 +342,7 @@
     IE_TOOLS.forEach(function(t){ var b = B(t[1], SVGI(t[3], 18), function(){ ieSetTool(t[0]); }); b.setAttribute('data-t', t[0]); tools.appendChild(b); });
     var view = h('div', { 'class':'ie-view', id:'ieView', tabindex:'0', 'aria-label':'Холст. Колесо с Ctrl — масштаб, пробел — рука' }, [
       h('div', { 'class':'ie-stage', id:'ieStage' }, [ h('canvas', { id:'ieCanvas', 'class':'ie-canvas' }), h('canvas', { id:'ieOver', 'class':'ie-over' }) ]) ]);
-    var side = h('div', { 'class':'ie-side' }, [ h('div', { 'class':'ie-sh', text:'Слои' }), h('div', { id:'ieLayers' }) ]);
+    var side = h('div', { id:'ieInspector', 'class':'ie-side' }, [ h('div', { 'class':'ie-sh', text:'Слои' }), h('div', { id:'ieLayers' }) ]);
     m.appendChild(h('div', { 'class':'ie-body' }, [ tools, view, side ]));
     var start = function(){ ieSizeStage(); if(!IE.fitted){ ieFit(); IE.fitted = true; } else ieApplyView(); ieSetTool(IE.tool); ieRender(); ieLayersPanel(); ieAnts(); ieStatus(); ieBind(view); };
     if(IE.layers) start(); else { view.appendChild(h('div', { 'class':'of-empty', text:'Загрузка слоёв…' })); ieLoad(f, function(ls){ if(IE.f !== f) return; IE.layers = ls; IE.cur = ls.length - 1; var e = view.querySelector('.of-empty'); if(e) e.remove(); start(); }); }

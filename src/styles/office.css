@@ -305,3 +305,12 @@
   .sg-obj.sel .sg-ox,.sg-obj:hover .sg-ox{display:flex}
   .sg-orz{position:absolute;right:-5px;bottom:-5px;width:11px;height:11px;border-radius:2px;background:var(--red);border:1.5px solid #fff;cursor:nwse-resize;display:none}
   .sg-obj.sel .sg-orz{display:block}
+
+
+  .ribbon .ts-inspector-toggle{display:none}
+  @media(max-width:760px){
+    .ribbon .ts-inspector-toggle{display:inline-flex;flex:none}
+    .ie-body{position:relative}
+    .ie-body>.ie-side{display:none}
+    .ie-body>.ie-side.ts-inspector-open{display:flex;position:absolute;inset:0 0 0 auto;z-index:3;max-width:76%;box-shadow:-8px 0 24px rgba(0,0,0,.25)}
+  }

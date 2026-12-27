@@ -84,4 +84,5 @@ jobs:
           npm run test:envs
           npm run test:office
           npm run test:graphics
+          node tests/engineering-e2e.mjs
           npm run test:universal

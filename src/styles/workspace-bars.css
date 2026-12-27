@@ -208,3 +208,15 @@
   @media(hover:hover){
     body.ts-default-tools .canvas .node:not(:is(:hover,:focus-within,.sel)) :is(.xbtn,.cbtn:not(.open)){opacity:0}
   }
+
+  .ts-main .eco-card .ts-env-example{flex:none;padding:0 6px;font-size:11px;color:var(--muted)}
+  .ts-cad-dialog{width:min(440px,calc(100vw - 28px));max-height:calc(100dvh - 28px);padding:20px;box-sizing:border-box;border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--ink)}
+  .ts-cad-dialog::backdrop{background:rgba(0,0,0,.62)}
+  .ts-cad-form h2{margin:0 0 8px;font-size:19px}
+  .ts-cad-form p{color:var(--muted);margin:0 0 14px}
+  .ts-cad-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ts-cad-fields label{display:grid;gap:4px;font-size:13px}
+  .ts-cad-fields input{width:100%;min-width:0;box-sizing:border-box}
+  .ts-cad-form .ts-cad-error{color:var(--red-soft);margin:10px 0}
+  .ts-cad-error:empty{display:none}
+  .ts-cad-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
