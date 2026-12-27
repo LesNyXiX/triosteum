@@ -128,6 +128,18 @@ def can_submit(s, w):
     return w.role == "owner" or w.user_id in s["contributors"]
 
 
+def production_entries(c, w):
+    """Только доступные пользователю маршруты ОТК, без списка сотрудников."""
+    if w.role == "owner":
+        return {}
+    rows = c.execute(text("""SELECT q.space_id, q.reviewer_id=:reviewer AS reviews
+                               FROM quality_settings q JOIN spaces s ON s.org_id=q.org_id AND s.id=q.space_id
+                               WHERE q.org_id=:org AND s.env='mes' AND s.deleted_at IS NULL
+                                 AND (q.reviewer_id=:reviewer OR jsonb_exists(q.contributors, :contributor))"""),
+                     {"org": w.org_id, "reviewer": w.user_id, "contributor": w.user_id}).mappings()
+    return {row["space_id"]: "shift" if row["reviews"] else "form" for row in rows}
+
+
 def require_submission(s, w):
     if not s or not can_submit(s, w):
         raise HTTPException(403, "Нет права отправлять проверки в этом пространстве")

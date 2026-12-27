@@ -234,12 +234,14 @@ def index(request: Request):
             text("SELECT name, value FROM prefs WHERE user_id = :u"), {"u": w.user_id}).mappings()}
         from .orglib import list_items   # библиотека организации: общие плагины компании
         org_items = list_items(c)
+        quality_entries = _quality.production_entries(c, w)
     boot = {"user": {"id": w.user_id, "email": w.email, "name": w.name, "is_admin": w.is_admin},
             "org": {"id": w.org_id, "name": w.org_name},
             "role": w.role, "cur": prefs.get("cur"), "prefs": prefs, "spaces": spaces, "org_items": org_items,
             "ai": {"enabled": AI is not None, "name": infinitum.NAME, "provider": AI.name if AI else None, "model": AI.model if AI else None,
                    "local": bool(AI.local) if AI else None, "where": AI.where if AI else None},
-            "runner": {"enabled": RUNNER_ON}, "mail": {"enabled": mail.configured()}}
+            "runner": {"enabled": RUNNER_ON}, "mail": {"enabled": mail.configured()},
+            "quality_entries": quality_entries}
     if w.is_admin:
         boot["instance"] = {"registration": inst("registration"), "access": inst("access")}
     # «<» в данных экранируем, чтобы строка внутри JSON не смогла закрыть тег <script>

@@ -121,3 +121,5 @@
     .cmdk-foot span:not(.cmdk-count){display:none}
   }
   .cmdk-s .n{color:var(--muted)}
+
+  #qualityQuick{flex:none;min-height:34px;padding-inline:9px;white-space:nowrap}
