@@ -7,20 +7,25 @@
     return whole<=1e9 ? whole*100+Number(((parts[1] || '')+'00').slice(0,2)) : null;
   }
   function cashGapByDay(input, opening){
-    var balance=cashGapKopecks(opening), value=input.trim();
+    var balance=cashGapKopecks(opening);
     if(balance===null) throw new Error('Укажите остаток на начало от 0 до 1 млрд рублей, до двух знаков после запятой.');
-    if(!value) throw new Error('Вставьте таблицу платежей вместе с заголовками.');
-    if(value.length>300000) throw new Error('Вставьте до 1000 операций за один расчёт.');
-    var top=value.split(/\r?\n/,1)[0], sep=top.indexOf('\t')>=0 ? '\t' : top.indexOf(';')>=0 ? ';' : ',';
+    if(input.length>300000) throw new Error('Вставьте до 1000 операций за один расчёт.');
+    // Не обрезаем табуляции у последней строки: они обозначают пустые ячейки из Excel.
+    var value=input.replace(/^(?:[ \t]*(?:\r\n|\r|\n))+/,'');
+    if(!value.trim()) throw new Error('Вставьте таблицу платежей вместе с заголовками.');
+    var top=value.split(/\r\n|\r|\n/,1)[0], sep=top.indexOf('\t')>=0 ? '\t' : top.indexOf(';')>=0 ? ';' : ',';
     var rows=parseCsv(value,sep), header=rows.shift().map(function(x){return x.trim().toLowerCase();});
     var index=CASH_GAP_COLUMNS.map(function(name){return header.indexOf(name.toLowerCase());});
     if(index.some(function(i){return i<0;})) throw new Error('Нужны столбцы: '+CASH_GAP_COLUMNS.join(' · ')+'.');
     if(index.some(function(i){return header.indexOf(header[i])!==header.lastIndexOf(header[i]);})) throw new Error('Уберите повторяющиеся заголовки.');
+    while(rows.length && rows[rows.length-1].length===1 && !rows[rows.length-1][0].trim()) rows.pop();
     if(rows.length>1000) throw new Error('Вставьте до 1000 операций за один расчёт.');
     var days=new Map();
     rows.forEach(function(r,i){
-      if(r.every(function(x){return !x.trim();})) return;
+      if(r.length===1 && !r[0].trim()) return;
       var prefix='Строка '+(i+2)+': ';
+      if(r.length!==header.length) throw new Error(prefix+'число столбцов не совпадает с заголовком. Если запятая разделяет столбцы CSV, возьмите дробную сумму в кавычки (например, "100,50").');
+      if(r.every(function(x){return !x.trim();})) return;
       var when=strictCalendarDay((r[index[0]] || '').trim());
       if(when===null) throw new Error(prefix+'проверьте дату (ДД.ММ.ГГГГ или ГГГГ-ММ-ДД).');
       var type=(r[index[1]] || '').trim().toLowerCase().replace(/ё/g,'е');

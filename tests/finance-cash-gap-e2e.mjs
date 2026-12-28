@@ -57,6 +57,19 @@ try {
     await calculate.click();
     assert.match(await status.innerText(),/Кассовых разрывов нет/);
     assert.match(await ledger.locator('tbody td').last().innerText(),/^0,00/);
+    await opening.fill('100,25');
+    for (const bad of ['2027-01-01,Платёж,100,50', '2027-01-01,Платёж,100,999', '2027-01-01,Платёж']) {
+      await input.fill('Дата,Тип,Сумма\n2026-12-31,Поступление,0\n'+bad);
+      await calculate.click();
+      assert.match(await modal.getByRole('alert').innerText(),/Строка 3.*столбц/i, bad);
+      assert.equal(await ledger.count(),0,'при ошибке нельзя показать частичный расчёт');
+    }
+    await input.fill('Дата,Тип,Сумма\n2027-01-01,Платёж,"100,50"');
+    await calculate.click();
+    assert.match(await status.innerText(),/01\.01\.2027.*0,25/);
+    await input.fill('Дата\tТип\tСумма\tКомментарий\n2027-01-01\tПлатёж\t100,50\t');
+    await calculate.click();
+    assert.match(await status.innerText(),/01\.01\.2027.*0,25/,'пустая ячейка последнего столбца Excel допустима');
     await page.keyboard.press('Escape');
     await modal.waitFor({state:'hidden'});
     assert.ok(await shortcut.evaluate(e => document.activeElement===e));
