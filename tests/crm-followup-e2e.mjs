@@ -26,6 +26,18 @@ try {
     assert.ok((await modal.boundingBox()).width <= width);
     const copy = modal.getByLabel('Таблица сделок');
     const show = modal.getByRole('button',{name:'Показать список'});
+    const example=modal.getByRole('button',{name:'Попробовать на примере'});
+    await example.click({timeout:2000});
+    assert.match(await copy.inputValue(),/^Клиент;Этап;Последний контакт/);
+    const demo=modal.getByRole('table',{name:'Кому написать'});
+    assert.deepEqual(await demo.locator('tbody tr td:first-child').allTextContents(),['Пример: магазин А']);
+    assert.deepEqual(await modal.getByRole('table',{name:'Проверить даты'}).locator('tbody tr td:first-child').allTextContents(),['Пример: магазин В']);
+    assert.ok(await example.isDisabled());
+    await copy.fill('Моя таблица');
+    assert.ok(await example.isDisabled(),'пример не заменяет введённые данные');
+    assert.equal(await demo.count(),0,'результат примера скрывается после правки');
+    await copy.fill('');
+    assert.ok(await example.isEnabled());
     await copy.fill('Клиент;Этап');
     await show.click();
     assert.match(await modal.getByRole('alert').innerText(),/Последний контакт/);
