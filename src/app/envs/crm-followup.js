@@ -1,13 +1,5 @@
   /* Список контактов для менеджера: расчёт внутри браузера, без записи в CRM. */
   var CRM_FOLLOW_COLUMNS = ['Клиент','Этап','Последний контакт'];
-  function crmCalendarDay(value){
-    var iso=value.match(/^(\d{4})-(\d{2})-(\d{2})$/), ru=value.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
-    if(!iso && !ru) return null;
-    var year=+(iso ? iso[1] : ru[3]), month=+(iso ? iso[2] : ru[2]), day=+(iso ? iso[3] : ru[1]);
-    if(year<1000) return null;
-    var d=new Date(Date.UTC(year,month-1,day));
-    return d.getUTCFullYear()===year && d.getUTCMonth()===month-1 && d.getUTCDate()===day ? d.getTime() : null;
-  }
   function crmFollowList(input, limit, now){
     var value=input.trim();
     if(!value) throw new Error('Вставьте таблицу сделок вместе с заголовками.');
@@ -26,7 +18,7 @@
       if(['оплата','отказ'].indexOf(stage.toLowerCase())>=0) return;
       opened++;
       if(!contact){ todo.push({client:client, stage:stage, days:null}); return; }
-      var day=crmCalendarDay(contact);
+      var day=strictCalendarDay(contact);
       if(day===null || day>today){
         problems.push([client,contact,day===null ? 'Несуществующая дата или неверный формат' : 'Дата в будущем']);
         return;

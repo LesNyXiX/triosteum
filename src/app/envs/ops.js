@@ -9,6 +9,14 @@
   function r2(x, d){ var m = Math.pow(10, d === undefined ? 2 : d); return Math.round(x * m) / m; }
   function cpRow(r){ var o = {}; for(var k in r) o[k] = r[k]; return o; }
   function pct(a, b, d){ return b ? r2(a / b * 100, d === undefined ? 1 : d) : 0; }
+  function strictCalendarDay(value){
+    var iso=value.match(/^(\d{4})-(\d{2})-(\d{2})$/), ru=value.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+    if(!iso && !ru) return null;
+    var year=+(iso ? iso[1] : ru[3]), month=+(iso ? iso[2] : ru[2]), day=+(iso ? iso[3] : ru[1]);
+    if(year<1000) return null;
+    var d=new Date(Date.UTC(year,month-1,day));
+    return d.getUTCFullYear()===year && d.getUTCMonth()===month-1 && d.getUTCDate()===day ? d.getTime() : null;
+  }
   function ruDate(s){
     if(s instanceof Date) return s;
     var m = String(s || '').trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$/);
