@@ -44,6 +44,9 @@ jobs:
       - name: Модульные тесты
         run: npm test
 
+      - name: Правила ручного слияния
+        run: node --test tests/manual-merge.test.cjs
+
       - name: Доска, окна, панели
         run: |
           npm run test:board
