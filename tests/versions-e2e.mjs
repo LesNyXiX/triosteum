@@ -32,8 +32,12 @@ try{
   await page.waitForFunction(()=>document.querySelectorAll('.ver-row').length===2);
   let g=await graph();check(g.edges.length===1&&g.nodes[0].codes.cpp.includes('return 1'),'версия вернула код и связь');
   check((await page.locator('.ver-list').innerText()).includes('Перед возвратом'),'текущее состояние предварительно сохранено');
-  await page.reload();await page.locator('.node').first().waitFor();await open();await page.waitForFunction(()=>document.querySelectorAll('.ver-row').length===2);
-  check(await page.locator('.ver-row').count()===2,'версии остаются после перезагрузки');
+  await page.reload();await page.locator('.node').first().waitFor();
+  await page.locator('#tsCatalog').click();
+  await page.locator('#eco').getByRole('button',{name:'История версий',exact:true}).click();
+  await page.getByRole('dialog',{name:'Версии схемы'}).waitFor({timeout:3000});
+  await page.waitForFunction(()=>document.querySelectorAll('.ver-row').length===2);
+  check(await page.locator('.ver-row').count()===2,'пункт «История версий» открывает сохранённые снимки после перезагрузки без сервера');
   await page.keyboard.press('Escape');await page.locator('#projBtn').click();await page.locator('#ctx').getByRole('menuitem',{name:'Другое',exact:true}).click();await open();
   await page.waitForFunction(()=>/Версий пока нет/.test(document.querySelector('.ver-list').textContent));
   check(await page.locator('.ver-row').count()===0,'версии разделены по пространствам');
