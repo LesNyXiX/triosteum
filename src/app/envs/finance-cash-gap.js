@@ -14,7 +14,7 @@
     var value=input.replace(/^(?:[ \t]*(?:\r\n|\r|\n))+/,'');
     if(!value.trim()) throw new Error('Вставьте таблицу платежей вместе с заголовками.');
     var top=value.split(/\r\n|\r|\n/,1)[0], sep=top.indexOf('\t')>=0 ? '\t' : top.indexOf(';')>=0 ? ';' : ',';
-    var rows=parseCsv(value,sep), header=rows.shift().map(function(x){return x.trim().toLowerCase();});
+    var rows=parseCsv(value,sep,true), header=rows.shift().map(function(x){return x.trim().toLowerCase();});
     var index=CASH_GAP_COLUMNS.map(function(name){return header.indexOf(name.toLowerCase());});
     if(index.some(function(i){return i<0;})) throw new Error('Нужны столбцы: '+CASH_GAP_COLUMNS.join(' · ')+'.');
     if(index.some(function(i){return header.indexOf(header[i])!==header.lastIndexOf(header[i]);})) throw new Error('Уберите повторяющиеся заголовки.');

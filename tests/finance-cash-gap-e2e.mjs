@@ -70,6 +70,21 @@ try {
     await input.fill('Дата\tТип\tСумма\tКомментарий\n2027-01-01\tПлатёж\t100,50\t');
     await calculate.click();
     assert.match(await status.innerText(),/01\.01\.2027.*0,25/,'пустая ячейка последнего столбца Excel допустима');
+    await opening.fill('100');
+    const header = 'Дата,Тип,Сумма,Комментарий\n';
+    const payment = '2027-01-02,Платёж,"200,50",оплата';
+    for (const comment of ['"заметка', 'заметка"без открывающей кавычки', '"заметка"лишний текст']) {
+      await input.fill(header+'2027-01-01,Поступление,0,'+comment+'\n2027-01-02,Платёж,200,оплата');
+      await calculate.click();
+      assert.match(await modal.getByRole('alert',{includeHidden:true}).textContent(),/Строка 2: .*кавыч/i,
+        comment+'; результат: '+await modal.getByRole('status',{includeHidden:true}).textContent());
+      assert.equal(await modal.getByRole('status',{includeHidden:true}).textContent(),'','некорректный CSV не даёт ложного «разрывов нет»');
+      assert.equal(await ledger.count(),0,'частичный расчёт не показывается');
+    }
+    await input.fill(header+'2027-01-01,Поступление,0,"Строка с ""цитатой""\nпродолжение"\n'+payment);
+    await calculate.click();
+    assert.match(await status.innerText(),/02\.01\.2027.*100,50/);
+    assert.equal(await ledger.locator('tbody tr').count(),2,'многострочный комментарий не теряет следующую операцию');
     await page.keyboard.press('Escape');
     await modal.waitFor({state:'hidden'});
     assert.ok(await shortcut.evaluate(e => document.activeElement===e));

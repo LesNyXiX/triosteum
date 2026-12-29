@@ -101,16 +101,30 @@
     });
   })();
   function fmtExport(v){ return typeof v === 'number' ? v : (v === undefined || v === null ? '' : String(v)); }
-  function parseCsv(t, sep){
-    var rows = [], row = [], cell = '', q = false;
+  function parseCsv(t, sep, strictQuotes){
+    var rows = [], row = [], cell = '', q = false, closed = false;
+    function quoteError(message){ throw new Error('Строка '+(rows.length+1)+': '+message); }
     for(var i = 0; i < t.length; i++){
       var ch = t[i];
-      if(q){ if(ch === '"'){ if(t[i + 1] === '"'){ cell += '"'; i++; } else q = false; } else cell += ch; }
-      else if(ch === '"') q = true;
-      else if(ch === sep){ row.push(cell); cell = ''; }
-      else if(ch === '\n' || ch === '\r'){ if(ch === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      if(q){
+        if(ch === '"'){
+          if(t[i + 1] === '"'){ cell += '"'; i++; }
+          else { q = false; closed = !!strictQuotes; }
+        } else cell += ch;
+      }
+      else if(ch === sep){ row.push(cell); cell = ''; closed = false; }
+      else if(ch === '\n' || ch === '\r'){ if(ch === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; closed = false; }
+      else if(closed){
+        if(ch !== ' ' && ch !== '\t') quoteError('после закрывающей кавычки нужен разделитель или конец строки.');
+      }
+      else if(ch === '"'){
+        if(strictQuotes && cell.trim()) quoteError('кавычки должны охватывать всю ячейку; двойную кавычку внутри удвойте.');
+        if(strictQuotes) cell = '';
+        q = true;
+      }
       else cell += ch;
     }
-    if(cell !== '' || row.length){ row.push(cell); rows.push(row); }
+    if(strictQuotes && q) quoteError('не закрыта кавычка. Проверьте, что таблица скопирована целиком.');
+    if(cell !== '' || row.length || closed){ row.push(cell); rows.push(row); }
     return rows;
   }
