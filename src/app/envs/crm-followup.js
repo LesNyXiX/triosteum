@@ -1,17 +1,21 @@
   /* Список контактов для менеджера: расчёт внутри браузера, без записи в CRM. */
   var CRM_FOLLOW_COLUMNS = ['Клиент','Этап','Последний контакт'];
   function crmFollowList(input, limit, now){
-    var value=input.trim();
-    if(!value) throw new Error('Вставьте таблицу сделок вместе с заголовками.');
+    // Конечные табуляции обозначают пустые ячейки при вставке из Excel.
+    var value=input.replace(/^\uFEFF/,'').replace(/^(?:[ \t]*(?:\r\n|\r|\n))+/,'');
+    if(!value.trim()) throw new Error('Вставьте таблицу сделок вместе с заголовками.');
     if(value.length>300000) throw new Error('Таблица слишком большая. Вставьте до 1000 сделок.');
-    var top=value.split(/\r?\n/,1)[0], sep=top.indexOf('\t')>=0 ? '\t' : top.indexOf(';')>=0 ? ';' : ',';
-    var rows=parseCsv(value,sep), header=rows.shift().map(function(x){return x.trim().toLowerCase();});
+    var top=value.split(/\r\n|\r|\n/,1)[0], sep=top.indexOf('\t')>=0 ? '\t' : top.indexOf(';')>=0 ? ';' : ',';
+    var rows=parseCsv(value,sep,true), header=rows.shift().map(function(x){return x.trim().toLowerCase();});
     var index=CRM_FOLLOW_COLUMNS.map(function(name){ return header.indexOf(name.toLowerCase()); });
     if(index.some(function(i){return i<0;})) throw new Error('Нужны столбцы: '+CRM_FOLLOW_COLUMNS.join(' · ')+'.');
     if(index.some(function(i){return header.indexOf(header[i])!==header.lastIndexOf(header[i]);})) throw new Error('Уберите повторяющиеся заголовки.');
+    while(rows.length && rows[rows.length-1].length===1 && !rows[rows.length-1][0].trim()) rows.pop();
     if(rows.length>1000) throw new Error('Вставьте до 1000 сделок за один расчёт.');
     var today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()), todo=[], problems=[], opened=0;
     rows.forEach(function(r,i){
+      if(r.length===1 && !r[0].trim()) return;
+      if(r.length!==header.length) throw new Error('Строка '+(i+2)+': число столбцов не совпадает с заголовком.');
       if(r.every(function(x){return !x.trim();})) return;
       var client=(r[index[0]] || '').trim(), stage=(r[index[1]] || '').trim(), contact=(r[index[2]] || '').trim();
       if(!client || !stage) throw new Error('Строка '+(i+2)+': укажите клиента и этап сделки.');
