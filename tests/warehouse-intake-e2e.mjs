@@ -28,6 +28,7 @@ try {
     const clearExample=modal.getByRole('button',{name:'Убрать пример'});
     const demoTable=modal.getByRole('table',{name:'Список закупки'});
     const save=modal.getByRole('button',{name:'Скачать список CSV'});
+    const calculate = modal.getByRole('button',{name:'Рассчитать закупку'});
     assert.ok(await example.isVisible(),'можно начать без Excel');
     if(width===390) await example.tap();
     else await example.press('Enter');
@@ -42,13 +43,23 @@ try {
       return range.getClientRects().length===1;
     }),'статус «Заказать» не разбит посередине слова');
     assert.ok(await save.isHidden(),'пример не выгружается как заказ');
-    await modal.getByRole('button',{name:'Рассчитать закупку'}).click();
+    await calculate.click();
     assert.ok(await save.isHidden());
+    const sample=await copy.inputValue();
+    for(const key of ['Enter','Space','Control+z','Backspace']){
+      await copy.press('Control+End');
+      await copy.press(key);
+      await calculate.click();
+      assert.ok(await save.isHidden(),key+': пример не должен превращаться в заказ');
+      assert.match(await modal.getByRole('status').innerText(),/Вымышленные данные.*К заказу: 2 из 3/);
+      assert.equal(await copy.inputValue(),sample);
+    }
     assert.ok(await modal.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'диалог не выходит за экран');
     await clearExample.click();
     assert.equal(await copy.inputValue(),'');
+    assert.ok(await copy.isEditable());
+    assert.ok(await copy.evaluate(e=>document.activeElement===e));
     assert.equal(await demoTable.count(),0);
-    await example.click();
     const own='Артикул;Остаток;Расход в день;Срок поставки, дн.\nМой товар;10;2,5;5';
     await copy.fill(own);
     assert.equal(await demoTable.count(),0);
@@ -59,10 +70,10 @@ try {
     assert.ok(await example.isEnabled());
 
     await copy.fill('Артикул\tОстаток\tРасход в день\tСрок поставки, дн.\nА-1\t-10\t2,5\t5');
-    await modal.getByRole('button',{name:'Рассчитать закупку'}).click();
+    await calculate.click();
     assert.match(await modal.getByRole('alert').innerText(),/Строка 2/);
     await copy.fill('Артикул\tОстаток\tРасход в день\tСрок поставки, дн.\n001\t10\t2,5\t5\n=Артикул\t20\t2,5\t5\nХ-3\t0\t0\t4\nХ-4\t60\t2,5\t5');
-    await modal.getByRole('button',{name:'Рассчитать закупку'}).click();
+    await calculate.click();
     assert.match(await modal.getByRole('status').innerText(), /К заказу: 2 из 4/);
     const urgent = modal.getByRole('row').filter({hasText:'001'});
     assert.match(await urgent.innerText(), /Срочно/);
@@ -72,7 +83,6 @@ try {
     const csv=readFileSync(await download.path(),'utf8');
     assert.match(csv,/001;Срочно;45/);
     assert.match(csv,/'=Артикул;Заказать;35/);
-    const calculate = modal.getByRole('button',{name:'Рассчитать закупку'});
     const alert = modal.getByRole('alert',{includeHidden:true});
     const status = modal.getByRole('status',{includeHidden:true});
     const list = modal.getByRole('table',{name:'Список закупки'});

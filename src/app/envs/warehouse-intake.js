@@ -38,7 +38,9 @@
   function stockIntake(){
     if(ENV.id !== 'wh' || $('tsStockDialog')) return;
     var trigger=document.activeElement, dialog=h('dialog',{id:'tsStockDialog','aria-labelledby':'tsStockTitle'});
-    var form=h('form'), input=h('textarea',{id:'tsStockRows','class':'input',rows:5,spellcheck:'false'});
+    var form=h('form'), input=h('textarea',{id:'tsStockRows','class':'input',rows:5,spellcheck:'false','aria-describedby':'tsStockHint'});
+    var instructions='Скопируйте таблицу остатков из Excel или вставьте CSV вместе с заголовками. Ничего не отправляется поставщикам.';
+    var hint=h('p',{id:'tsStockHint',text:instructions});
     var error=h('p',{role:'alert','class':'ts-stock-error'}), status=h('p',{role:'status'}), tableWrap=h('div',{'class':'ts-stock-table'});
     var downloadList=h('button',{type:'button','class':'btn',text:'Скачать список CSV',hidden:''});
     var sample=[
@@ -47,23 +49,26 @@
       'ФР-02 (фурнитура);20;2,5;5',
       'УП-03 (упаковка);60;2,5;5'
     ].join('\n');
-    var exampleActive=false;
     var example=h('button',{type:'button','class':'btn sm',text:'Попробовать на примере',on:{click:function(){
-      if(exampleActive && input.value===sample){
-        input.value='';
+      if(input.readOnly){
+        input.readOnly=false;
+        if(input.value===sample) input.value='';
+        hint.textContent=instructions;
+        example.textContent='Попробовать на примере';
         onEdit();
         input.focus();
         return;
       }
       if(input.value!=='') return;
       input.value=sample;
-      exampleActive=true;
+      input.readOnly=true;
+      hint.textContent='Пример только для чтения. Чтобы вставить свои данные, нажмите «Убрать пример».';
       example.textContent='Убрать пример';
       form.requestSubmit();
     }}});
     form.append(
       h('h2',{id:'tsStockTitle',text:'Что заказать со склада'}),
-      h('p',{text:'Скопируйте таблицу остатков из Excel или вставьте CSV вместе с заголовками. Ничего не отправляется поставщикам.'}),
+      hint,
       h('div',{'class':'ts-stock-actions'},[example,
         h('button',{type:'button','class':'btn sm',text:'Скачать пустой шаблон',on:{click:function(){download('shablon-ostatkov.csv',csvOf([STOCK_COLUMNS]),'text/csv;charset=utf-8');}}})
       ]),
@@ -79,8 +84,7 @@
       exportRows=[];downloadList.hidden=true;
     }
     function onEdit(){
-      exampleActive=false;
-      example.textContent='Попробовать на примере';
+      if(input.readOnly) return;
       example.disabled=input.value!=='';
       reset();
     }
@@ -91,7 +95,7 @@
         var all=stockRows(input.value), need=all.filter(function(x){return x.plan.qty>0;}).sort(function(a,b){
           return Number(b.plan.status==='Срочно')-Number(a.plan.status==='Срочно');
         });
-        var demo=exampleActive && input.value===sample;
+        var demo=input.readOnly;
         status.textContent=(demo?'Вымышленные данные · ':'')+'К заказу: '+need.length+' из '+all.length+(need.length>100?' · Показаны первые 100, полный список в CSV':'');
         if(!need.length) return;
         var fields=['Артикул','Статус','К заказу'];
