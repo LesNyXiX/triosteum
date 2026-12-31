@@ -140,5 +140,7 @@
   :is(#tsStockRows,#tsCrmFollowRows,#tsCashGapRows){width:100%;height:auto;min-height:6rem;box-sizing:border-box;padding:8px;resize:vertical}
   :is(.ts-stock-actions,.ts-crm-follow-actions,.ts-cash-actions){display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
   :is(.ts-stock-table,.ts-crm-follow-table,.ts-cash-table){overflow:auto;max-height:260px}
+  .ts-stock-table td:nth-child(2){white-space:nowrap}
+  #tsStockDialog [role=status]{text-wrap:balance}
   :is(.ts-stock-table,.ts-crm-follow-table,.ts-cash-table) table{width:100%;border-collapse:collapse}
   :is(.ts-stock-table,.ts-crm-follow-table,.ts-cash-table) :is(td,th){border-bottom:1px solid var(--line2);padding:6px;text-align:left;overflow-wrap:anywhere;max-width:180px}
