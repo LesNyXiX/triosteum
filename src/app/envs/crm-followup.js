@@ -47,6 +47,18 @@
       ]));
       results.append(h('h3',{text:title}),wrap);
     }
+    var example=h('button',{type:'button','class':'btn',text:'Попробовать на примере',on:{click:function(){
+      if(input.value) return;
+      input.value=[
+        CRM_FOLLOW_COLUMNS.join(';'),
+        'Пример: магазин А;КП;',
+        'Пример: магазин Б;Оплата;01.12.2026',
+        'Пример: магазин В;КП;30.02.2027'
+      ].join('\n');
+      example.disabled=true;
+      input.focus();
+      form.requestSubmit();
+    }}});
     function reset(){error.textContent='';status.textContent='';results.replaceChildren();}
     form.append(
       h('h2',{id:'tsCrmFollowTitle',text:'Кому пора написать'}),
@@ -56,10 +68,11 @@
       h('p',{text:'В списке будут открытые сделки без даты или без контакта дольше порога. «Оплата» и «Отказ» не учитываются. Сообщения не отправляются.'}),
       error,h('div',{'class':'ts-crm-follow-actions'},[
         h('button',{type:'submit','class':'btn primary',text:'Показать список'}),
+        example,
         h('button',{type:'button','class':'btn',text:'Закрыть',on:{click:function(){dialog.close();}}})
       ]),status,results);
     dialog.append(form);
-    form.addEventListener('input',reset);
+    form.addEventListener('input',function(){example.disabled=input.value!=='';reset();});
     form.addEventListener('submit',function(e){
       e.preventDefault();reset();
       try{
