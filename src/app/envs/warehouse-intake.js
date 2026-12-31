@@ -7,17 +7,21 @@
     return n <= 1e9 ? n : NaN;
   }
   function stockRows(input){
-    var value=String(input || '').trim();
-    if(!value) throw new Error('Вставьте таблицу с остатками, включая строку заголовков.');
+    // Конечные табуляции обозначают пустые ячейки при вставке из Excel.
+    var value=String(input || '').replace(/^\uFEFF/,'').replace(/^(?:[ \t]*(?:\r\n|\r|\n))+/,'');
+    if(!value.trim()) throw new Error('Вставьте таблицу с остатками, включая строку заголовков.');
     if(value.length>1000000) throw new Error('Таблица слишком большая. Вставьте до 5000 строк.');
-    var top=value.split(/\r?\n/,1)[0], sep=top.indexOf('\t')>=0 ? '\t' : top.indexOf(';')>=0 ? ';' : ',';
-    var rows=parseCsv(value,sep), header=rows.shift().map(function(x){return x.trim().toLowerCase();});
+    var top=value.split(/\r\n|\r|\n/,1)[0], sep=top.indexOf('\t')>=0 ? '\t' : top.indexOf(';')>=0 ? ';' : ',';
+    var rows=parseCsv(value,sep,true), header=rows.shift().map(function(x){return x.trim().toLowerCase();});
     var index=STOCK_COLUMNS.map(function(name){ return header.indexOf(name.toLowerCase()); });
     if(index.some(function(i){return i<0;})) throw new Error('Нужны столбцы: '+STOCK_COLUMNS.join(' · ')+'. Скачайте пустой шаблон.');
     if(index.some(function(i){ return header.indexOf(header[i]) !== header.lastIndexOf(header[i]); })) throw new Error('Уберите повторяющиеся заголовки столбцов.');
+    while(rows.length && rows[rows.length-1].length===1 && !rows[rows.length-1][0].trim()) rows.pop();
     if(rows.length>5000) throw new Error('Вставьте до 5000 строк за один расчёт.');
     var data=[], products=new Set();
     rows.forEach(function(r,i){
+      if(r.length===1 && !r[0].trim()) return;
+      if(r.length!==header.length) throw new Error('Строка '+(i+2)+': число столбцов не совпадает с заголовком. Если запятая разделяет столбцы CSV, возьмите дробные числа в кавычки (например, "2,5").');
       if(r.every(function(x){return !x.trim();})) return;
       var sku=(r[index[0]] || '').trim(), stock=stockNumeric(r[index[1]]), usage=stockNumeric(r[index[2]]), lead=stockNumeric(r[index[3]]);
       if(!sku || sku.length>120 || !Number.isFinite(stock) || !Number.isFinite(usage) || !Number.isInteger(lead) || lead<1 || lead>3650){
